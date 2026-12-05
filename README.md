@@ -1,4 +1,4 @@
-# 3js-wildwest
+# wildwest-town
 
 Interactive 3D Wild West town built with **Three.js**, **TypeScript**, **Vite**, and **Tailwind CSS**.
 
