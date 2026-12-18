@@ -100,9 +100,9 @@ async function getSharedNPCAnimations(): Promise<Map<string, THREE.AnimationClip
     const { animations } = await getModelsManifest();
     const map = new Map<string, THREE.AnimationClip[]>([["Idle", []], ["Walk", []], ["Wave", []]]);
     const groups: Array<[string, string[]]> = [
-      ["Idle", Object.entries(animations).filter(([k]) => k.startsWith("idle")).map(([, u]) => u)],
-      ["Walk", Object.entries(animations).filter(([k]) => k.startsWith("walk")).map(([, u]) => u)],
-      ["Wave", Object.entries(animations).filter(([k]) => k.startsWith("wave")).map(([, u]) => u)],
+      ["Idle", Object.entries(animations.npc).filter(([k]) => k.startsWith("idle")).map(([, u]) => u)],
+      ["Walk", Object.entries(animations.npc).filter(([k]) => k.startsWith("walk")).map(([, u]) => u)],
+      ["Wave", Object.entries(animations.npc).filter(([k]) => k.startsWith("wave")).map(([, u]) => u)],
     ];
 
     await Promise.all(

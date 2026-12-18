@@ -11,6 +11,7 @@ import { spawnTownNPCs, resolveNPCCollisions } from "@/entities/npc/npc.js";
 import { updateNPCLanterns } from "@/entities/npc/lantern.js";
 import { initConversationManager } from "@/entities/npc/conversation.js";
 import { initTumbleweeds } from "@/entities/tumbleweed.js";
+import { initHorses } from "@/entities/horse.js";
 import { initBubbleChat } from "@/ui/bubble-chat.js";
 import { initBuildingPanels } from "@/ui/building-panel.js";
 import { initInspector } from "@/ui/inspector.js";
@@ -29,6 +30,7 @@ const world = loadWorld(scene, controls, camera, renderer, buildingBoxes, {
 });
 const clouds = initClouds(scene);
 const tumbleweeds = initTumbleweeds(scene);
+const horses = initHorses(scene);
 
 const weather = initWeather(scene, sunLight, hemiLight, {
   camera,
@@ -106,6 +108,7 @@ function animate() {
   buildingPanels.update(camera);
   inspector.update(dt);
   tumbleweeds.update(dt, buildingBoxes);
+  horses.update(dt, npcs);
   clouds.update(dt, wState);
   controls.update();
 

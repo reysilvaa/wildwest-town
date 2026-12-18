@@ -8,8 +8,12 @@ export interface ModelsManifest {
   buildings: Record<string, string>;
   structures: Record<string, string>;
   props: Record<string, string>;
+  animals: Record<string, string>;
   environment: Record<string, string>;
-  animations: Record<string, string>;
+  animations: {
+    npc: Record<string, string>;
+    horse: Record<string, string>;
+  };
   npc: {
     characters: string[];
     hats: string[];
@@ -51,7 +55,7 @@ function getAssetUrlMap(): Promise<Map<string, string>> {
   if (!flatLookupPromise) {
     flatLookupPromise = getModelsManifest().then((m) => {
       const map = new Map<string, string>();
-      for (const group of [m.buildings, m.structures, m.props, m.environment, m.animations]) {
+      for (const group of [m.buildings, m.structures, m.props, m.animals, m.environment, m.animations.npc, m.animations.horse]) {
         for (const [key, url] of Object.entries(group)) {
           map.set(key, url);
         }

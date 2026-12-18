@@ -24,21 +24,32 @@
     "hitching_post": "/models/props/hitching_post.glb",
     "telegraph_pole": "/models/props/telegraph_pole.glb"
   },
+  "animals": {
+    "horse": "/models/animal/horse.glb"
+  },
   "environment": {
     "cloud": "/models/environment/cloud.glb",
     "terrain": "/models/environment/terrain.glb",
     "tumbleweed": "/models/environment/tumbleweed.glb"
   },
   "animations": {
-    "idle_001": "/models/animations/idle_001.glb",
-    "idle_002": "/models/animations/idle_002.glb",
-    "idle_003": "/models/animations/idle_003.glb",
-    "walk_001": "/models/animations/walk_001.glb",
-    "walk_002": "/models/animations/walk_002.glb",
-    "walk_003": "/models/animations/walk_003.glb",
-    "wave_001": "/models/animations/wave_001.glb",
-    "wave_002": "/models/animations/wave_002.glb",
-    "wave_003": "/models/animations/wave_003.glb"
+    "npc": {
+      "idle_001": "/models/animations/npc/idle_001.glb",
+      "idle_002": "/models/animations/npc/idle_002.glb",
+      "idle_003": "/models/animations/npc/idle_003.glb",
+      "ride_001": "/models/animations/npc/ride_001.glb",
+      "walk_001": "/models/animations/npc/walk_001.glb",
+      "walk_002": "/models/animations/npc/walk_002.glb",
+      "walk_003": "/models/animations/npc/walk_003.glb",
+      "wave_001": "/models/animations/npc/wave_001.glb",
+      "wave_002": "/models/animations/npc/wave_002.glb",
+      "wave_003": "/models/animations/npc/wave_003.glb"
+    },
+    "horse": {
+      "drink_001": "/models/animations/horse/drink_001.glb",
+      "look_001": "/models/animations/horse/look_001.glb",
+      "nod_001": "/models/animations/horse/nod_001.glb"
+    }
   },
   "npc": {
     "characters": [

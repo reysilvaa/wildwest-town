@@ -33,8 +33,12 @@ const manifest = {
   buildings: toRecord(scanGlbs("buildings")),
   structures: toRecord(scanGlbs("structures")),
   props: toRecord(scanGlbs("props")),
+  animals: toRecord(scanGlbs("animal")),
   environment: toRecord(scanGlbs("environment")),
-  animations: toRecord(scanGlbs("animations")),
+  animations: {
+    npc: toRecord(scanGlbs("animations/npc")),
+    horse: toRecord(scanGlbs("animations/horse")),
+  },
   npc: {
     characters: scanGlbs("npc/characters").map((e) => e.url),
     hats: scanGlbs("npc/hats").map((e) => e.url),
@@ -50,7 +54,7 @@ console.log(
     `structures=${Object.keys(manifest.structures).length}, ` +
     `props=${Object.keys(manifest.props).length}, ` +
     `env=${Object.keys(manifest.environment).length}, ` +
-    `anims=${Object.keys(manifest.animations).length}, ` +
+    `anims=${Object.keys(manifest.animations.npc).length + Object.keys(manifest.animations.horse).length}, ` +
     `npc=${manifest.npc.characters.length}, ` +
     `hats=${manifest.npc.hats.length}, ` +
     `holsters=${manifest.npc.holsters.length})`
