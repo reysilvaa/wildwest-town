@@ -14,7 +14,8 @@ import { initTumbleweeds } from "@/entities/tumbleweed.js";
 import { initBubbleChat } from "@/ui/bubble-chat.js";
 import { initBuildingPanels } from "@/ui/building-panel.js";
 import { initInspector } from "@/ui/inspector.js";
-import { initMobileExperience, IS_MOBILE } from "@/ui/mobile.js";
+import { initMobileExperience } from "@/ui/mobile.js";
+import { QUALITY } from "@/core/quality.js";
 import { initOnboarding } from "@/ui/onboarding.js";
 
 const { scene, camera, renderer, controls, sunLight, hemiLight } = initScene();
@@ -72,6 +73,10 @@ Object.assign(window, {
 
 const clock = new THREE.Clock();
 let shadowTimer = 0;
+let shadowInterval = QUALITY.shadowUpdateInterval;
+let fpsFrames = 0;
+let fpsTime = 0;
+let perfLevel = 0;
 let rafId = 0;
 
 function animate() {
@@ -104,11 +109,29 @@ function animate() {
   clouds.update(dt, wState);
   controls.update();
 
-  // Throttle dynamic shadow map updates (5Hz mobile / 15Hz desktop)
+  // Throttle dynamic shadow map updates based on hardware tier + runtime FPS
   shadowTimer += dt;
-  if (shadowTimer >= (IS_MOBILE ? 0.2 : 0.066)) {
+  if (shadowTimer >= shadowInterval) {
     shadowTimer = 0;
     renderer.shadowMap.needsUpdate = true;
+  }
+
+  // Dynamic runtime degradation if FPS stays low
+  fpsFrames++;
+  fpsTime += dt;
+  if (fpsTime >= 3.0) {
+    const fps = fpsFrames / fpsTime;
+    fpsFrames = 0;
+    fpsTime = 0;
+    if (fps < 28 && perfLevel < 2) {
+      perfLevel++;
+      if (perfLevel === 1) {
+        renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 0.75));
+        shadowInterval = Math.max(shadowInterval, 0.25);
+      } else {
+        renderer.shadowMap.enabled = false;
+      }
+    }
   }
 
   renderer.render(scene, camera);

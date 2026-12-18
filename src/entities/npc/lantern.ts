@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
-import { IS_MOBILE } from "@/ui/mobile.js";
+import { QUALITY } from "@/core/quality.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import type { NPCModel } from "@/entities/npc/modular.js";
 
@@ -128,7 +128,7 @@ export function updateNPCLanterns(
   camera: THREE.Camera,
   nightFactor: number
 ): void {
-  const poolSize = IS_MOBILE ? 3 : 8;
+  const poolSize = QUALITY.lanternLightPool;
   while (lanternLightPool.length < poolSize) {
     const light = new THREE.PointLight(0xff9238, 0, 10, 1.6);
     scene.add(light);

@@ -1,13 +1,47 @@
 /**
  * AI Frontier Dialogue Service
- * Calls LLM endpoint at https://bansos.dudul.dev/v1/chat/completions
- * with automatic fallback to authentic 19th century Western frontier autonomy dialogue.
+ * Calls OpenAI-compatible LLM endpoint (default https://api.rdhx.tech/v1/chat/completions)
+ * with auto-gathered model list from /v1/models and fallback to frontier autonomy dialogue.
  */
 
-const API_URL = import.meta.env.VITE_AI_API_URL || "https://bansos.dudul.dev/v1/chat/completions";
+const API_URL = import.meta.env.VITE_AI_API_URL || "https://api.rdhx.tech/v1/chat/completions";
+const MODELS_URL = API_URL.replace(/\/chat\/completions\/?$/, "/models");
 const API_KEY = import.meta.env.VITE_AI_API_KEY || "";
-const PRIMARY_MODEL = "deepseek-v4.1-flash-free";
+const FALLBACK_MODEL = "deepseek-v4.1-flash";
 const REQUEST_TIMEOUT_MS = 3800;
+
+let cachedModelsPromise: Promise<string[]> | null = null;
+let modelCursor = 0;
+
+/**
+ * Auto-gathers available model IDs from the OpenAI-compatible /models endpoint.
+ */
+export function getAvailableModels(): Promise<string[]> {
+  if (cachedModelsPromise) return cachedModelsPromise;
+  cachedModelsPromise = (async () => {
+    if (!API_KEY) return [FALLBACK_MODEL];
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    try {
+      const res = await fetch(MODELS_URL, {
+        headers: { Authorization: `Bearer ${API_KEY}` },
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      if (!res.ok) return [FALLBACK_MODEL];
+      const json = (await res.json()) as { data?: Array<{ id?: string }> };
+      const ids = (json.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
+      if (ids.length === 0) return [FALLBACK_MODEL];
+      // Prefer fast/flash models first for low-latency NPC dialogue
+      ids.sort((a, b) => Number(/flash|mini|fast|lite/i.test(b)) - Number(/flash|mini|fast|lite/i.test(a)));
+      return ids;
+    } catch {
+      clearTimeout(timeoutId);
+      return [FALLBACK_MODEL];
+    }
+  })();
+  return cachedModelsPromise;
+}
 
 export interface DialogueRequest {
   speaker: string;
@@ -116,8 +150,11 @@ export async function requestAIDialogue(request: DialogueRequest): Promise<strin
     prompt = `You are ${speaker}, resting near the ${location} in an 1885 frontier town. Speak ONE short ambient thought or mutter (max 8 words) to yourself. Do not use quotes, emojis, or stage directions.`;
   }
 
+  const models = await getAvailableModels();
+  const model = models[modelCursor % models.length] ?? FALLBACK_MODEL;
+
   const payload = {
-    model: PRIMARY_MODEL,
+    model,
     messages: [
       {
         role: "system",
@@ -149,7 +186,8 @@ export async function requestAIDialogue(request: DialogueRequest): Promise<strin
     clearTimeout(timeoutId);
 
     if (!res.ok) {
-      console.warn(`[AI Dialogue] API returned ${res.status}. Falling back to autonomy.`);
+      modelCursor++;
+      console.warn(`[AI Dialogue] API returned ${res.status} (${model}). Falling back to autonomy.`);
       return getFallbackDialogue(request);
     }
 

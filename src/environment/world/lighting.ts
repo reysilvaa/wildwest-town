@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { IS_MOBILE } from "@/ui/mobile.js";
+import { QUALITY } from "@/core/quality.js";
 
 export interface TownLightsConfig {
   indoor?: Array<{ pos: [number, number, number]; color: number; maxIntensity: number; distance: number; decay: number }>;
@@ -39,11 +39,11 @@ export function initTownLighting(
   options: TownLightingOptions = {}
 ): TownLightingSystem {
   const {
-    lightsUrl = IS_MOBILE ? "" : "/models/town_lights.json",
-    poolSize = IS_MOBILE ? 3 : 8,
+    lightsUrl = QUALITY.loadStaticTownLights ? "/models/town_lights.json" : "",
+    poolSize = QUALITY.townLightPool,
     lightColor = 0xe66e1e,
     windowColor = 0xd96e1c,
-    shaftLodDist = IS_MOBILE ? 95 : 140,
+    shaftLodDist = QUALITY.shaftLodDist,
   } = options;
 
   const shaftLodDistSq = shaftLodDist * shaftLodDist;

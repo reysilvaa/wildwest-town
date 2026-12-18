@@ -5,7 +5,7 @@ import { preloadTownAssetsByDistance } from "@/core/load-queue.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 import { CollisionWorld } from "@/core/collision.js";
 import { initTownLighting } from "@/environment/world/lighting.js";
-import { IS_MOBILE } from "@/ui/mobile.js";
+import { QUALITY } from "@/core/quality.js";
 
 export interface TownInstance {
   asset: AssetKey;
@@ -198,7 +198,7 @@ export function loadWorld(
                 return;
               }
               mesh.receiveShadow = true;
-              mesh.castShadow = (IS_MOBILE ? isBuilding : true) && !mesh.name.includes("Cylinder005");
+              mesh.castShadow = (QUALITY.castShadowProps ? true : isBuilding) && !mesh.name.includes("Cylinder005");
               mesh.frustumCulled = true;
 
               const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];

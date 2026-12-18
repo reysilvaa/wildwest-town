@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { NPC, type NPCOptions, type NPCController, type NPCZone } from "@/entities/npc/controller.js";
 import { CollisionWorld } from "@/core/collision.js";
 import type { InteractiveBuilding } from "@/environment/world/town.js";
-import { IS_MOBILE } from "@/ui/mobile.js";
+import { QUALITY } from "@/core/quality.js";
 
 export * from "@/entities/npc/controller.js";
 export * from "@/entities/npc/modular.js";
@@ -57,8 +57,7 @@ export function spawnTownNPCs(
   camera: THREE.Camera,
   getBuildings: () => readonly InteractiveBuilding[]
 ): NPCController[] {
-  // Mobile spawns 14 downtown/main-street NPCs (same lively feel, >55% less skinned GPU/CPU load)
-  const spawns = IS_MOBILE ? NPC_SPAWNS.slice(0, 14) : NPC_SPAWNS;
+  const spawns = NPC_SPAWNS.slice(0, QUALITY.maxNPCs);
   return spawns.map((spawn, i) =>
     initNPC(scene, buildingBoxes, camera, {
       name: NPC_NAMES[i] ?? `Resident ${i + 1}`,
