@@ -3,178 +3,233 @@ import { isPressed } from "@/control/keyboard.js";
 import { CollisionWorld } from "@/core/collision.js";
 import { CrowdWorld } from "@/core/crowd.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
+import { CombatSystem } from "@/gameplay/combat.js";
 import type { TownCameraControls } from "@/core/scene.js";
 import type { NPCController } from "@/entities/npc/controller.js";
+import type { NPCModel } from "@/entities/npc/modular.js";
 
 export interface NPCControlOptions {
   controls: TownCameraControls;
   npcs: readonly NPCController[];
+  getExtraNPCs?: () => readonly NPCController[];
+  getHorsePositions?: () => readonly THREE.Vector3[];
+  onToggleMount?: (pos: THREE.Vector3, riderModel?: NPCModel) => boolean;
+  getMountedHorsePose?: () => { position: THREE.Vector3; rotationY: number; speed: number } | null;
   onGunshot: (hitPos?: { x: number; y: number; z: number }) => void;
   onFootstep?: (dist: number) => void;
   onDust?: (x: number, y: number, z: number, intensity: number) => void;
 }
 
-export interface NPCControlSystem {
-  setTarget: (npc: NPCController | null) => void;
-  getTarget: () => NPCController | null;
-  update: (dt: number) => boolean;
-}
+export class NPCControl {
+  private target: NPCController | null = null;
+  private curSpeed = 0;
+  private activeLocomotion: "Idle" | "Walk" | "Run" = "Idle";
+  private aiming = false;
+  private dustTimer = 0;
+  private leanAngle = 0;
 
-export function initNPCControl({ controls, npcs, onGunshot, onFootstep, onDust }: NPCControlOptions): NPCControlSystem {
-  let target: NPCController | null = null;
-  let curSpeed = 0;
-  let walkActive = false;
-  let aiming = false;
-  let dustTimer = 0;
-  const camPos = new THREE.Vector3();
-  const camLook = new THREE.Vector3();
-  const desiredCamPos = new THREE.Vector3();
-  const desiredLook = new THREE.Vector3();
+  private readonly combat = new CombatSystem();
+  private readonly camPos = new THREE.Vector3();
+  private readonly camLook = new THREE.Vector3();
+  private readonly desiredCamPos = new THREE.Vector3();
+  private readonly desiredLook = new THREE.Vector3();
+  private readonly bar: HTMLDivElement;
+  private readonly mountBtn: HTMLButtonElement;
 
-  const bar = document.createElement("div");
-  bar.className =
-    "fixed bottom-5 left-1/2 -translate-x-1/2 hidden items-center gap-2 px-3 py-2 rounded-full bg-stone-950/85 border border-amber-500/50 text-amber-100 text-xs font-semibold z-[11500] backdrop-blur-sm";
+  constructor(private readonly opts: NPCControlOptions) {
+    this.bar = document.createElement("div");
+    this.bar.className =
+      "fixed bottom-5 left-1/2 -translate-x-1/2 hidden items-center gap-2 px-3 py-2 rounded-full bg-stone-950/85 border border-amber-500/50 text-amber-100 text-xs font-semibold z-[11500] backdrop-blur-sm";
 
-  const mkBtn = (label: string, onClick: () => void, cls = "") => {
+    this.mountBtn = this.makeButton("MOUNT", () => this.toggleMount());
+    this.bar.append(
+      this.mountBtn,
+      this.makeButton("WAVE", () => this.playWave()),
+      this.makeButton("AIM", () => this.toggleAim()),
+      this.makeButton("SHOOT", () => this.shoot(), "bg-red-900/60 hover:bg-red-700/75"),
+      this.makeButton("RELEASE", () => this.setTarget(null))
+    );
+    document.body.appendChild(this.bar);
+  }
+
+  private makeButton(label: string, onClick: () => void, cls = ""): HTMLButtonElement {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = label;
     b.className = `cursor-pointer px-3 py-1 rounded-full border border-amber-500/45 bg-amber-900/35 hover:bg-amber-600/55 ${cls}`;
     b.addEventListener("click", onClick);
     return b;
-  };
+  }
 
-  function setTarget(npc: NPCController | null): void {
-    if (target && target !== npc) target.setStandoffPose("none");
-    target = npc;
-    curSpeed = 0;
-    walkActive = false;
-    aiming = false;
-    bar.classList.toggle("hidden", !npc);
-    bar.classList.toggle("flex", Boolean(npc));
+  public getTarget = (): NPCController | null => this.target;
+
+  public setTarget = (npc: NPCController | null): void => {
+    if (this.target && this.target !== npc) {
+      this.target.setStandoffPose("none");
+      if (this.target.model) this.target.model.root.rotation.x = 0;
+      if (this.opts.getMountedHorsePose?.()) this.opts.onToggleMount?.(this.target.getPosition());
+    }
+    this.target = npc;
+    this.curSpeed = 0;
+    this.activeLocomotion = "Idle";
+    this.aiming = false;
+    this.leanAngle = 0;
+    this.bar.classList.toggle("hidden", !npc);
+    this.bar.classList.toggle("flex", Boolean(npc));
     if (npc) {
-      CrowdWorld.getInstance().stopAgent(npc.id);
+      CrowdWorld.getInstance().removeAgent(npc.id);
+      if (npc.model) npc.model.root.rotation.order = "YXZ";
       const p = npc.getPosition();
       const rot = npc.model?.root.rotation.y ?? 0;
-      camPos.set(p.x - Math.sin(rot) * 4.5, p.y + 2.5, p.z - Math.cos(rot) * 4.5);
-      camLook.set(p.x, p.y + 1.4, p.z);
+      this.camPos.set(p.x - Math.sin(rot) * 4.5, p.y + 2.5, p.z - Math.cos(rot) * 4.5);
+      this.camLook.set(p.x, p.y + 1.4, p.z);
+    }
+  };
+
+  private toggleMount(): void {
+    if (!this.target || !this.opts.onToggleMount) return;
+    const riding = this.opts.onToggleMount(this.target.getPosition(), this.target.model ?? undefined);
+    this.mountBtn.textContent = riding ? "DISMOUNT" : "MOUNT";
+    if (!riding && this.target.model) {
+      const p = this.target.model.root.position;
+      this.target.teleport(p.x, p.y, p.z);
     }
   }
 
-  bar.append(
-    mkBtn("WAVE", () => {
-      const clip = target?.model?.animations.get("Wave");
-      if (!clip || !target?.model) return;
-      const act = target.model.mixer.clipAction(clip);
-      act.setLoop(THREE.LoopOnce, 1);
-      act.reset().fadeIn(0.15).play();
-    }),
-    mkBtn("AIM", () => {
-      if (!target) return;
-      aiming = !aiming;
-      target.setStandoffPose(aiming ? "draw" : "none");
-    }),
-    mkBtn("SHOOT", () => {
-      if (!target?.model) return;
-      const root = target.model.root;
-      target.setStandoffPose("draw");
-      const fwd = new THREE.Vector3(Math.sin(root.rotation.y), 0, Math.cos(root.rotation.y));
-      const origin = target.getPosition();
-      let hitNpc: NPCController | null = null;
-      let bestD = 16;
-      for (const other of npcs) {
-        if (other.id === target.id || !other.model?.root.visible || other.getState() === "DEAD") continue;
-        const to = other.getPosition().clone().sub(origin);
-        const d = to.length();
-        if (d < bestD && to.normalize().dot(fwd) > 0.72) { bestD = d; hitNpc = other; }
-      }
-      if (hitNpc) {
-        const lp = hitNpc.getPosition();
-        hitNpc.knockdown(6.5, fwd);
-        onGunshot({ x: lp.x + fwd.x * 0.9, y: lp.y, z: lp.z + fwd.z * 0.9 });
-      } else {
-        onGunshot();
-      }
-      setTimeout(() => { if (!aiming) target?.setStandoffPose("none"); }, 700);
-    }, "bg-red-900/60 hover:bg-red-700/75"),
-    mkBtn("RELEASE", () => setTarget(null))
-  );
-  document.body.appendChild(bar);
+  private playWave(): void {
+    const clip = this.target?.model?.animations.get("Wave");
+    if (!clip || !this.target?.model) return;
+    const act = this.target.model.mixer.clipAction(clip);
+    act.setLoop(THREE.LoopOnce, 1);
+    act.reset().fadeIn(0.15).play();
+  }
 
-  function update(dt: number): boolean {
-    if (!target?.model?.root.visible) return false;
-    const model = target.model;
+  private toggleAim(): void {
+    if (!this.target) return;
+    this.aiming = !this.aiming;
+    this.target.setStandoffPose(this.aiming ? "draw" : "none");
+  }
+
+  private shoot(): void {
+    if (!this.target?.model) return;
+    this.target.setStandoffPose("draw");
+    const allTargets = this.opts.getExtraNPCs ? [...this.opts.npcs, ...this.opts.getExtraNPCs()] : this.opts.npcs;
+    this.combat.fireShot(this.target, allTargets, this.opts.onGunshot);
+    const shooter = this.target;
+    setTimeout(() => { if (!this.aiming && this.target === shooter) shooter.setStandoffPose("none"); }, 700);
+  }
+
+  private isEntityBlocked = (x: number, z: number): boolean => {
+    for (let i = 0; i < this.opts.npcs.length; i++) {
+      const o = this.opts.npcs[i]!;
+      if (o.id === this.target?.id || !o.model?.root.visible || o.getState() === "DEAD") continue;
+      const op = o.getPosition();
+      if (Math.hypot(x - op.x, z - op.z) < 0.72) return true;
+    }
+    const horses = this.opts.getHorsePositions?.();
+    if (horses) {
+      for (let i = 0; i < horses.length; i++) {
+        const hp = horses[i]!;
+        if (Math.hypot(x - hp.x, z - hp.z) < 1.15) return true;
+      }
+    }
+    return false;
+  };
+
+  public update(dt: number): boolean {
+    if (!this.target?.model) return false;
+    const mounted = this.opts.getMountedHorsePose?.();
+    if (mounted) {
+      this.mountBtn.textContent = "DISMOUNT";
+      this.target.pause(0.4);
+      return false;
+    }
+    if (this.mountBtn.textContent !== "MOUNT") this.mountBtn.textContent = "MOUNT";
+    if (!this.target.model.root.visible) return false;
+
+    const model = this.target.model;
     const root = model.root;
-    target.pause(0.4);
+    this.target.pause(0.4);
 
     const fwd = (isPressed("w") || isPressed("arrowup") ? 1 : 0) - (isPressed("s") || isPressed("arrowdown") ? 1 : 0);
     const turn = (isPressed("a") || isPressed("arrowleft") ? 1 : 0) - (isPressed("d") || isPressed("arrowright") ? 1 : 0);
-    const sprinting = isPressed("shift") && !aiming;
+    const sprinting = isPressed("shift") && !this.aiming;
 
-    if (turn !== 0) root.rotation.y += turn * (aiming ? 1.8 : 2.5) * dt;
-
-    const targetSpd = fwd === 0 ? 0 : (aiming ? 1.5 : sprinting ? 4.6 : 2.4) * fwd;
-    curSpeed += (targetSpd - curSpeed) * Math.min(1, 8.5 * dt);
-    const absSpd = Math.abs(curSpeed);
+    if (turn !== 0) root.rotation.y += turn * (this.aiming ? 1.8 : 2.5) * dt;
+    const targetSpd = fwd === 0 ? 0 : (this.aiming ? 1.5 : sprinting ? 4.6 : 2.4) * fwd;
+    this.curSpeed += (targetSpd - this.curSpeed) * Math.min(1, 8.5 * dt);
+    const absSpd = Math.abs(this.curSpeed);
 
     const walkClip = model.animations.get("Walk");
+    const runClip = model.animations.get("Run") ?? walkClip;
     const idleClip = model.animations.get("Idle");
+    const switchAnim = (next: "Idle" | "Walk" | "Run", speedScale = 1) => {
+      const clips = { Idle: idleClip, Walk: walkClip, Run: runClip };
+      const clip = clips[next];
+      if (!clip) return;
+      const act = model.mixer.clipAction(clip);
+      act.timeScale = speedScale;
+      if (this.activeLocomotion !== next) {
+        const prevClip = clips[this.activeLocomotion];
+        if (prevClip && prevClip !== clip) model.mixer.clipAction(prevClip).fadeOut(0.18);
+        act.reset().fadeIn(0.18).play();
+        this.activeLocomotion = next;
+      }
+    };
 
     if (absSpd > 0.08) {
-      const dx = Math.sin(root.rotation.y) * curSpeed * dt;
-      const dz = Math.cos(root.rotation.y) * curSpeed * dt;
+      const dx = Math.sin(root.rotation.y) * this.curSpeed * dt;
+      const dz = Math.cos(root.rotation.y) * this.curSpeed * dt;
       const col = CollisionWorld.getInstance();
       const px = root.position.x, py = root.position.y, pz = root.position.z;
-      const nx = !col.isWallBlocked(px, py, pz, dx, 0, 0.35) ? THREE.MathUtils.clamp(px + dx, -58, 58) : px;
-      const nz = !col.isWallBlocked(nx, py, pz, 0, dz, 0.35) ? THREE.MathUtils.clamp(pz + dz, -58, 58) : pz;
+      const { x: nx, z: nz } = col.moveWithSlide(px, py, pz, dx, dz, 0.35, this.isEntityBlocked);
       const ny = col.getExactSurfaceHeight(nx, nz, py, getGroundHeightOnly(nx, nz));
-      target.teleport(nx, ny, nz);
+      const mode = sprinting && fwd > 0 ? "Run" : "Walk";
+      this.target.teleport(nx, ny, nz);
 
-      onFootstep?.(1.0);
-      if (sprinting && onDust) {
-        dustTimer -= dt;
-        if (dustTimer <= 0) {
-          dustTimer = 0.16;
-          onDust(nx, ny, nz, 0.65);
+      this.leanAngle += ((mode === "Run" ? 0.16 : 0) - this.leanAngle) * Math.min(1, 8 * dt);
+      root.rotation.x = this.leanAngle;
+
+      this.opts.onFootstep?.(1.0);
+      if (sprinting && this.opts.onDust) {
+        this.dustTimer -= dt;
+        if (this.dustTimer <= 0) {
+          this.dustTimer = 0.16;
+          this.opts.onDust(nx, ny, nz, 0.65);
         }
       }
-
-      if (walkClip) {
-        const wa = model.mixer.clipAction(walkClip);
-        wa.timeScale = Math.max(0.45, absSpd / 2.2) * (curSpeed < 0 ? -0.85 : 1);
-        if (!walkActive) {
-          if (idleClip) model.mixer.clipAction(idleClip).fadeOut(0.18);
-          wa.reset().fadeIn(0.18).play();
-          walkActive = true;
-        }
-      }
-    } else if (walkActive) {
-      if (walkClip) model.mixer.clipAction(walkClip).fadeOut(0.2);
-      if (idleClip) model.mixer.clipAction(idleClip).reset().fadeIn(0.2).play();
-      walkActive = false;
+      const scale = mode === "Run" ? Math.max(1.25, absSpd / 2.8) : Math.max(0.45, absSpd / 2.2) * (this.curSpeed < 0 ? -0.85 : 1);
+      switchAnim(mode, scale);
+    } else {
+      this.leanAngle += (0 - this.leanAngle) * Math.min(1, 10 * dt);
+      root.rotation.x = this.leanAngle;
+      if (this.activeLocomotion !== "Idle") switchAnim("Idle", 1);
     }
 
-    // Smooth over-the-shoulder / follow camera
-    const sinR = Math.sin(root.rotation.y);
-    const cosR = Math.cos(root.rotation.y);
-    const backDist = aiming ? 2.6 : 4.4;
-    const sideOffset = aiming ? 0.65 : 0;
-    desiredCamPos.set(
+    const sinR = Math.sin(root.rotation.y), cosR = Math.cos(root.rotation.y);
+    const backDist = this.aiming ? 2.6 : 4.4;
+    const sideOffset = this.aiming ? 0.65 : 0;
+    this.desiredCamPos.set(
       root.position.x - sinR * backDist + cosR * sideOffset,
-      root.position.y + (aiming ? 1.85 : 2.55),
+      root.position.y + (this.aiming ? 1.85 : 2.55),
       root.position.z - cosR * backDist - sinR * sideOffset
     );
-    desiredLook.set(
-      root.position.x + sinR * (aiming ? 4 : 0.8),
+    this.desiredLook.set(
+      root.position.x + sinR * (this.aiming ? 4 : 0.8),
       root.position.y + 1.45,
-      root.position.z + cosR * (aiming ? 4 : 0.8)
+      root.position.z + cosR * (this.aiming ? 4 : 0.8)
     );
     const smooth = Math.min(1, 7.5 * dt);
-    camPos.lerp(desiredCamPos, smooth);
-    camLook.lerp(desiredLook, smooth);
-    controls.setLookAt(camPos.x, camPos.y, camPos.z, camLook.x, camLook.y, camLook.z, false);
+    this.camPos.lerp(this.desiredCamPos, smooth);
+    this.camLook.lerp(this.desiredLook, smooth);
+    this.opts.controls.setLookAt(this.camPos.x, this.camPos.y, this.camPos.z, this.camLook.x, this.camLook.y, this.camLook.z, false);
     return true;
   }
 
-  return { setTarget, getTarget: () => target, update };
+  public dispose(): void {
+    this.setTarget(null);
+    this.bar.remove();
+  }
 }
+
+export const initNPCControl = (opts: NPCControlOptions): NPCControl => new NPCControl(opts);

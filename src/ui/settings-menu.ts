@@ -1,6 +1,7 @@
 import { createElement, Lock, Settings, X, type IconNode } from "lucide";
 import type { TimeOfDay, WeatherCondition } from "@/environment/weather/sun-moon.js";
 import { isTypingTarget } from "@/control/keyboard.js";
+import { getCommands } from "@/core/commands.js";
 
 function renderLucideIcon(icon: IconNode, size = 12, cls = ""): string {
   const el = createElement(icon, { width: size, height: size, "stroke-width": 2.3 });
@@ -198,10 +199,10 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
       id: "ride-horse",
       label: "Ride Horse",
       shortcut: "",
-      getBadge: () => ((window as unknown as { __isRidingHorse?: () => boolean }).__isRidingHorse?.() ? "RIDING" : "MOUNT"),
+      getBadge: () => (getCommands().isRidingHorse?.() ? "RIDING" : "MOUNT"),
       getDesc: () => "Mount or dismount the nearest horse and ride around town with WASD + Shift.",
       action: () => {
-        (window as unknown as { __toggleRideHorse?: () => void }).__toggleRideHorse?.();
+        getCommands().toggleRideHorse?.();
         toggleMenu(false);
         renderRows();
       },
@@ -214,7 +215,7 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
       getDesc: () => "Select, move, rotate, scale, or place Western props in the town.",
       action: () => {
         toggleMenu(false);
-        (window as unknown as { __toggleBuildMode?: () => void }).__toggleBuildMode?.();
+        getCommands().toggleBuildMode?.();
       },
     },
     {
@@ -225,7 +226,7 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
       getDesc: () => "Hide HUD, apply 1885 sepia/noir filters, and capture a PNG snapshot.",
       action: () => {
         toggleMenu(false);
-        (window as unknown as { __togglePhotoMode?: () => void }).__togglePhotoMode?.();
+        getCommands().togglePhotoMode?.();
       },
     },
     {

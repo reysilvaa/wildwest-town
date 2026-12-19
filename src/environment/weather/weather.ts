@@ -40,154 +40,69 @@ interface WeatherPreset {
   rainOpacity: number;
 }
 
-export function initWeather(
-  scene: THREE.Scene,
-  sunLight: THREE.DirectionalLight,
-  hemiLight: THREE.HemisphereLight,
-  options: WeatherOptions = {}
-): WeatherSystem {
-  const CYCLE_DURATION = 360;
-  const phaseForTime = (t: TimeOfDay) => (t === "day" ? 0.25 : t === "sunset" ? 0.48 : 0.75);
+const CYCLE_DURATION = 360;
+const phaseForTime = (t: TimeOfDay) => (t === "day" ? 0.25 : t === "sunset" ? 0.48 : 0.75);
+const nextRainDelay = (c: WeatherCondition) => (c === "rain" ? 25 + Math.random() * 35 : 40 + Math.random() * 65);
 
-  let timeOfDay: TimeOfDay = options.initialTime ?? "day";
-  let condition: WeatherCondition = options.initialCondition ?? "clear";
-  let autoCycle = options.autoCycle ?? true;
-  let cycleTimer = phaseForTime(timeOfDay) * CYCLE_DURATION;
-  let rainBlend = condition === "rain" ? 1 : 0;
-  let dustBlend = condition === "dust" ? 1 : 0;
-  let currentIndoorLight = 0;
-  const nextRainDelay = (c: WeatherCondition) =>
-    c === "rain" ? 25 + Math.random() * 35 : 40 + Math.random() * 65;
-  let rainTimer = nextRainDelay(condition);
+export class WeatherController implements WeatherSystem {
+  private timeOfDay: TimeOfDay;
+  private condition: WeatherCondition;
+  private autoCycle: boolean;
+  private cycleTimer: number;
+  private rainBlend: number;
+  private dustBlend: number;
+  private currentIndoorLight = 0;
+  private rainTimer: number;
 
-  const sunMoon: SunMoonSystem = initSunMoon(scene, options.camera, options.buildingBoxes);
-  const rain: RainSystem = initRain(scene, options.onThunder);
+  private readonly sunMoon: SunMoonSystem;
+  private readonly rain: RainSystem;
+  private readonly ui: SettingsMenu;
+  private readonly sunBodyPos = new THREE.Vector3();
+  private readonly activeLightPos = new THREE.Vector3();
+  private readonly stateObj: { timeOfDay: TimeOfDay; condition: WeatherCondition; autoCycle: boolean };
 
-  const presets: Record<string, WeatherPreset> = {
-    dayClear: {
-      bg: new THREE.Color(0xd6a876),
-      fog: new THREE.Color(0xd6a876),
-      fogDensity: 0.01,
-      sunColor: new THREE.Color(0xfff7e8),
-      sunIntensity: 2.8,
-      hemiSky: new THREE.Color(0xd6e5fb),
-      hemiGround: new THREE.Color(0x9c7a56),
-      hemiIntensity: 1.1,
-      sunPos: new THREE.Vector3(30, 45, -20),
-      rainOpacity: 0,
-    },
-    dayRain: {
-      bg: new THREE.Color(0x2f3640),
-      fog: new THREE.Color(0x2f3640),
-      fogDensity: 0.019,
-      sunColor: new THREE.Color(0x7e8a9c),
-      sunIntensity: 0.65,
-      hemiSky: new THREE.Color(0x303846),
-      hemiGround: new THREE.Color(0x1b2029),
-      hemiIntensity: 0.62,
-      sunPos: new THREE.Vector3(30, 32, 20),
-      rainOpacity: 0.85,
-    },
-    sunsetClear: {
-      bg: new THREE.Color(0xbc4e2c),
-      fog: new THREE.Color(0xb54320),
-      fogDensity: 0.014,
-      sunColor: new THREE.Color(0xff6a28),
-      sunIntensity: 2.0,
-      hemiSky: new THREE.Color(0xbf5535),
-      hemiGround: new THREE.Color(0x4a2215),
-      hemiIntensity: 0.85,
-      sunPos: new THREE.Vector3(45, 4.0, -10),
-      rainOpacity: 0,
-    },
-    sunsetRain: {
-      bg: new THREE.Color(0x331d21),
-      fog: new THREE.Color(0x331d21),
-      fogDensity: 0.021,
-      sunColor: new THREE.Color(0x7c3f34),
-      sunIntensity: 0.55,
-      hemiSky: new THREE.Color(0x48262b),
-      hemiGround: new THREE.Color(0x221215),
-      hemiIntensity: 0.48,
-      sunPos: new THREE.Vector3(40, 5.0, -12),
-      rainOpacity: 0.78,
-    },
-    nightClear: {
-      bg: new THREE.Color(0x060a14),
-      fog: new THREE.Color(0x060a14),
-      fogDensity: 0.016,
-      sunColor: new THREE.Color(0x7a9cc6),
-      sunIntensity: 0.35,
-      hemiSky: new THREE.Color(0x101c33),
-      hemiGround: new THREE.Color(0x060912),
-      hemiIntensity: 0.28,
-      sunPos: new THREE.Vector3(-30, 45, 20),
-      rainOpacity: 0,
-    },
-    nightRain: {
-      bg: new THREE.Color(0x04060c),
-      fog: new THREE.Color(0x04060c),
-      fogDensity: 0.022,
-      sunColor: new THREE.Color(0x455a78),
-      sunIntensity: 0.18,
-      hemiSky: new THREE.Color(0x0a101c),
-      hemiGround: new THREE.Color(0x03050a),
-      hemiIntensity: 0.16,
-      sunPos: new THREE.Vector3(-25, 35, 18),
-      rainOpacity: 0.85,
-    },
-    dustStorm: {
-      bg: new THREE.Color(0xb8743c),
-      fog: new THREE.Color(0xb8743c),
-      fogDensity: 0.036,
-      sunColor: new THREE.Color(0xe6a15c),
-      sunIntensity: 1.35,
-      hemiSky: new THREE.Color(0xc48245),
-      hemiGround: new THREE.Color(0x5c3618),
-      hemiIntensity: 0.78,
-      sunPos: new THREE.Vector3(30, 28, -20),
-      rainOpacity: 0,
-    },
+  private readonly presets: Record<string, WeatherPreset> = {
+    dayClear: { bg: new THREE.Color(0xd6a876), fog: new THREE.Color(0xd6a876), fogDensity: 0.01, sunColor: new THREE.Color(0xfff7e8), sunIntensity: 2.8, hemiSky: new THREE.Color(0xd6e5fb), hemiGround: new THREE.Color(0x9c7a56), hemiIntensity: 1.1, sunPos: new THREE.Vector3(30, 45, -20), rainOpacity: 0 },
+    dayRain: { bg: new THREE.Color(0x2f3640), fog: new THREE.Color(0x2f3640), fogDensity: 0.019, sunColor: new THREE.Color(0x7e8a9c), sunIntensity: 0.65, hemiSky: new THREE.Color(0x303846), hemiGround: new THREE.Color(0x1b2029), hemiIntensity: 0.62, sunPos: new THREE.Vector3(30, 32, 20), rainOpacity: 0.85 },
+    sunsetClear: { bg: new THREE.Color(0xbc4e2c), fog: new THREE.Color(0xb54320), fogDensity: 0.014, sunColor: new THREE.Color(0xff6a28), sunIntensity: 2.0, hemiSky: new THREE.Color(0xbf5535), hemiGround: new THREE.Color(0x4a2215), hemiIntensity: 0.85, sunPos: new THREE.Vector3(45, 4.0, -10), rainOpacity: 0 },
+    sunsetRain: { bg: new THREE.Color(0x331d21), fog: new THREE.Color(0x331d21), fogDensity: 0.021, sunColor: new THREE.Color(0x7c3f34), sunIntensity: 0.55, hemiSky: new THREE.Color(0x48262b), hemiGround: new THREE.Color(0x221215), hemiIntensity: 0.48, sunPos: new THREE.Vector3(40, 5.0, -12), rainOpacity: 0.78 },
+    nightClear: { bg: new THREE.Color(0x060a14), fog: new THREE.Color(0x060a14), fogDensity: 0.016, sunColor: new THREE.Color(0x7a9cc6), sunIntensity: 0.35, hemiSky: new THREE.Color(0x101c33), hemiGround: new THREE.Color(0x060912), hemiIntensity: 0.28, sunPos: new THREE.Vector3(-30, 45, 20), rainOpacity: 0 },
+    nightRain: { bg: new THREE.Color(0x04060c), fog: new THREE.Color(0x04060c), fogDensity: 0.022, sunColor: new THREE.Color(0x455a78), sunIntensity: 0.18, hemiSky: new THREE.Color(0x0a101c), hemiGround: new THREE.Color(0x03050a), hemiIntensity: 0.16, sunPos: new THREE.Vector3(-25, 35, 18), rainOpacity: 0.85 },
+    dustStorm: { bg: new THREE.Color(0xb8743c), fog: new THREE.Color(0xb8743c), fogDensity: 0.036, sunColor: new THREE.Color(0xe6a15c), sunIntensity: 1.35, hemiSky: new THREE.Color(0xc48245), hemiGround: new THREE.Color(0x5c3618), hemiIntensity: 0.78, sunPos: new THREE.Vector3(30, 28, -20), rainOpacity: 0 },
   };
 
-  const blendedPreset: WeatherPreset = {
-    bg: new THREE.Color(),
-    fog: new THREE.Color(),
-    fogDensity: 0.01,
-    sunColor: new THREE.Color(),
-    sunIntensity: 2.8,
-    hemiSky: new THREE.Color(),
-    hemiGround: new THREE.Color(),
-    hemiIntensity: 1.1,
-    sunPos: new THREE.Vector3(30, 45, -20),
-    rainOpacity: 0,
-  };
-  const clearScratch: WeatherPreset = {
-    bg: new THREE.Color(),
-    fog: new THREE.Color(),
-    fogDensity: 0.01,
-    sunColor: new THREE.Color(),
-    sunIntensity: 2.8,
-    hemiSky: new THREE.Color(),
-    hemiGround: new THREE.Color(),
-    hemiIntensity: 1.1,
-    sunPos: new THREE.Vector3(),
-    rainOpacity: 0,
-  };
-  const rainScratch: WeatherPreset = {
-    bg: new THREE.Color(),
-    fog: new THREE.Color(),
-    fogDensity: 0.01,
-    sunColor: new THREE.Color(),
-    sunIntensity: 0.65,
-    hemiSky: new THREE.Color(),
-    hemiGround: new THREE.Color(),
-    hemiIntensity: 0.6,
-    sunPos: new THREE.Vector3(),
-    rainOpacity: 0.85,
-  };
+  private readonly blendedPreset: WeatherPreset = { bg: new THREE.Color(), fog: new THREE.Color(), fogDensity: 0.01, sunColor: new THREE.Color(), sunIntensity: 2.8, hemiSky: new THREE.Color(), hemiGround: new THREE.Color(), hemiIntensity: 1.1, sunPos: new THREE.Vector3(30, 45, -20), rainOpacity: 0 };
+  private readonly clearScratch: WeatherPreset = { bg: new THREE.Color(), fog: new THREE.Color(), fogDensity: 0.01, sunColor: new THREE.Color(), sunIntensity: 2.8, hemiSky: new THREE.Color(), hemiGround: new THREE.Color(), hemiIntensity: 1.1, sunPos: new THREE.Vector3(), rainOpacity: 0 };
+  private readonly rainScratch: WeatherPreset = { bg: new THREE.Color(), fog: new THREE.Color(), fogDensity: 0.01, sunColor: new THREE.Color(), sunIntensity: 0.65, hemiSky: new THREE.Color(), hemiGround: new THREE.Color(), hemiIntensity: 0.6, sunPos: new THREE.Vector3(), rainOpacity: 0.85 };
 
-  function lerpPreset(out: WeatherPreset, a: WeatherPreset, b: WeatherPreset, t: number): void {
+  constructor(
+    private readonly scene: THREE.Scene,
+    private readonly sunLight: THREE.DirectionalLight,
+    private readonly hemiLight: THREE.HemisphereLight,
+    private readonly options: WeatherOptions = {}
+  ) {
+    this.timeOfDay = options.initialTime ?? "day";
+    this.condition = options.initialCondition ?? "clear";
+    this.autoCycle = options.autoCycle ?? true;
+    this.cycleTimer = phaseForTime(this.timeOfDay) * CYCLE_DURATION;
+    this.rainBlend = this.condition === "rain" ? 1 : 0;
+    this.dustBlend = this.condition === "dust" ? 1 : 0;
+    this.rainTimer = nextRainDelay(this.condition);
+    this.stateObj = { timeOfDay: this.timeOfDay, condition: this.condition, autoCycle: this.autoCycle };
+
+    this.sunMoon = initSunMoon(scene, options.camera, options.buildingBoxes);
+    this.rain = initRain(scene, options.onThunder);
+    this.ui = initSettingsMenu({
+      onToggleTime: () => this.toggleTimeOfDay(),
+      onToggleCondition: () => this.toggleCondition(),
+      onToggleCycle: () => this.toggleAutoCycle(),
+      onToggleMute: options.onToggleMute,
+      isMuted: options.isMuted,
+    });
+    this.ui.update(this.timeOfDay, this.condition, this.autoCycle);
+  }
+
+  private lerpPreset(out: WeatherPreset, a: WeatherPreset, b: WeatherPreset, t: number): void {
     out.bg.copy(a.bg).lerp(b.bg, t);
     out.fog.copy(a.fog).lerp(b.fog, t);
     out.fogDensity = THREE.MathUtils.lerp(a.fogDensity, b.fogDensity, t);
@@ -199,154 +114,127 @@ export function initWeather(
     out.rainOpacity = THREE.MathUtils.lerp(a.rainOpacity, b.rainOpacity, t);
   }
 
-  function sampleTimeline(sunElev: number, rBlend: number): WeatherPreset {
-    // Smooth transitions: night (<= -0.15) <-> golden dawn/dusk (~0.06) <-> midday (>= 0.35)
+  private sampleTimeline(sunElev: number, rBlend: number): WeatherPreset {
     if (sunElev >= 0.06) {
       const t = THREE.MathUtils.smoothstep(sunElev, 0.06, 0.38);
-      lerpPreset(clearScratch, presets.sunsetClear!, presets.dayClear!, t);
-      lerpPreset(rainScratch, presets.sunsetRain!, presets.dayRain!, t);
+      this.lerpPreset(this.clearScratch, this.presets.sunsetClear!, this.presets.dayClear!, t);
+      this.lerpPreset(this.rainScratch, this.presets.sunsetRain!, this.presets.dayRain!, t);
     } else {
       const t = THREE.MathUtils.smoothstep(sunElev, -0.18, 0.06);
-      lerpPreset(clearScratch, presets.nightClear!, presets.sunsetClear!, t);
-      lerpPreset(rainScratch, presets.nightRain!, presets.sunsetRain!, t);
+      this.lerpPreset(this.clearScratch, this.presets.nightClear!, this.presets.sunsetClear!, t);
+      this.lerpPreset(this.rainScratch, this.presets.nightRain!, this.presets.sunsetRain!, t);
     }
-    lerpPreset(blendedPreset, clearScratch, rainScratch, rBlend);
-    return blendedPreset;
+    this.lerpPreset(this.blendedPreset, this.clearScratch, this.rainScratch, rBlend);
+    return this.blendedPreset;
   }
 
-  function setTimeOfDay(time: TimeOfDay) {
-    timeOfDay = time;
-    options.onTimeChange?.(timeOfDay);
-    ui.update(timeOfDay, condition, autoCycle);
+  public setTimeOfDay(time: TimeOfDay): void {
+    this.timeOfDay = time;
+    this.options.onTimeChange?.(this.timeOfDay);
+    this.ui.update(this.timeOfDay, this.condition, this.autoCycle);
   }
 
-  function setCondition(c: WeatherCondition) {
-    condition = c;
-    rainTimer = nextRainDelay(condition);
-    options.onConditionChange?.(condition);
-    ui.update(timeOfDay, condition, autoCycle);
+  public setCondition(c: WeatherCondition): void {
+    this.condition = c;
+    this.rainTimer = nextRainDelay(this.condition);
+    this.options.onConditionChange?.(this.condition);
+    this.ui.update(this.timeOfDay, this.condition, this.autoCycle);
   }
 
-  function toggleTimeOfDay() {
-    if (autoCycle) return;
+  public toggleTimeOfDay(): void {
+    if (this.autoCycle) return;
     const times: TimeOfDay[] = ["day", "sunset", "night"];
-    const next = times[(times.indexOf(timeOfDay) + 1) % times.length] ?? "day";
-    setTimeOfDay(next);
+    this.setTimeOfDay(times[(times.indexOf(this.timeOfDay) + 1) % times.length] ?? "day");
   }
 
-  function toggleCondition() {
+  public toggleCondition(): void {
     const order: WeatherCondition[] = ["clear", "rain", "dust"];
-    const next = order[(order.indexOf(condition) + 1) % order.length] ?? "clear";
-    setCondition(next);
+    this.setCondition(order[(order.indexOf(this.condition) + 1) % order.length] ?? "clear");
   }
 
-  function toggleAutoCycle() {
-    autoCycle = !autoCycle;
-    ui.update(timeOfDay, condition, autoCycle);
+  public toggleAutoCycle(): void {
+    this.autoCycle = !this.autoCycle;
+    this.ui.update(this.timeOfDay, this.condition, this.autoCycle);
   }
 
-  const stateObj = { timeOfDay, condition, autoCycle };
-  function getState() {
-    stateObj.timeOfDay = timeOfDay;
-    stateObj.condition = condition;
-    stateObj.autoCycle = autoCycle;
-    return stateObj;
+  public getState(): { timeOfDay: TimeOfDay; condition: WeatherCondition; autoCycle: boolean } {
+    this.stateObj.timeOfDay = this.timeOfDay;
+    this.stateObj.condition = this.condition;
+    this.stateObj.autoCycle = this.autoCycle;
+    return this.stateObj;
   }
 
-  const ui: SettingsMenu = initSettingsMenu({
-    onToggleTime: toggleTimeOfDay,
-    onToggleCondition: toggleCondition,
-    onToggleCycle: toggleAutoCycle,
-    onToggleMute: options.onToggleMute,
-    isMuted: options.isMuted,
-  });
-  ui.update(timeOfDay, condition, autoCycle);
-
-  const sunBodyPos = new THREE.Vector3();
-  const activeLightPos = new THREE.Vector3();
-
-  function update(dt: number) {
-    if (autoCycle) {
-      cycleTimer = (cycleTimer + dt) % CYCLE_DURATION;
+  public update(dt: number): void {
+    if (this.autoCycle) {
+      this.cycleTimer = (this.cycleTimer + dt) % CYCLE_DURATION;
     } else {
-      // Smoothly glide toward manual preset phase when autoCycle is paused
-      const targetTimer = phaseForTime(timeOfDay) * CYCLE_DURATION;
-      let diff = targetTimer - cycleTimer;
+      const targetTimer = phaseForTime(this.timeOfDay) * CYCLE_DURATION;
+      let diff = targetTimer - this.cycleTimer;
       if (diff > CYCLE_DURATION * 0.5) diff -= CYCLE_DURATION;
       if (diff < -CYCLE_DURATION * 0.5) diff += CYCLE_DURATION;
-      cycleTimer = (cycleTimer + diff * Math.min(1, 3.5 * dt) + CYCLE_DURATION) % CYCLE_DURATION;
+      this.cycleTimer = (this.cycleTimer + diff * Math.min(1, 3.5 * dt) + CYCLE_DURATION) % CYCLE_DURATION;
     }
 
-    // Continuous East (+X) -> Overhead (+Y) -> West (-X) solar timeline
-    const phase = cycleTimer / CYCLE_DURATION;
-    const solarAngle = phase * Math.PI * 2; // 0=dawn(+X), 0.25=noon(+Y), 0.5=dusk(-X), 0.75=midnight(-Y)
+    const solarAngle = (this.cycleTimer / CYCLE_DURATION) * Math.PI * 2;
     const cosA = Math.cos(solarAngle);
     const sinA = Math.sin(solarAngle);
-    sunBodyPos.set(cosA * 52, sinA * 52, -14);
+    this.sunBodyPos.set(cosA * 52, sinA * 52, -14);
     const sunElev = sinA;
 
-    if (autoCycle) {
+    if (this.autoCycle) {
       const newTime: TimeOfDay = sunElev >= 0.22 ? "day" : sunElev >= -0.08 ? "sunset" : "night";
-      if (newTime !== timeOfDay) {
-        timeOfDay = newTime;
-        ui.update(timeOfDay, condition, autoCycle);
-        options.onTimeChange?.(timeOfDay);
+      if (newTime !== this.timeOfDay) {
+        this.timeOfDay = newTime;
+        this.ui.update(this.timeOfDay, this.condition, this.autoCycle);
+        this.options.onTimeChange?.(this.timeOfDay);
       }
     }
 
-    rainTimer -= dt;
-    if (rainTimer <= 0) {
-      if (condition === "clear") {
-        if (Math.random() < 0.55) setCondition("rain");
-        else rainTimer = nextRainDelay("clear");
+    this.rainTimer -= dt;
+    if (this.rainTimer <= 0) {
+      if (this.condition === "clear") {
+        if (Math.random() < 0.55) this.setCondition("rain");
+        else this.rainTimer = nextRainDelay("clear");
       } else {
-        setCondition("clear");
+        this.setCondition("clear");
       }
     }
 
-    rainBlend += ((condition === "rain" ? 1 : 0) - rainBlend) * Math.min(1, 1.4 * dt);
-    dustBlend += ((condition === "dust" ? 1 : 0) - dustBlend) * Math.min(1, 1.4 * dt);
-    const p = sampleTimeline(sunElev, rainBlend);
-    if (dustBlend > 0.005) lerpPreset(p, p, presets.dustStorm!, dustBlend);
+    this.rainBlend += ((this.condition === "rain" ? 1 : 0) - this.rainBlend) * Math.min(1, 1.4 * dt);
+    this.dustBlend += ((this.condition === "dust" ? 1 : 0) - this.dustBlend) * Math.min(1, 1.4 * dt);
+    const p = this.sampleTimeline(sunElev, this.rainBlend);
+    if (this.dustBlend > 0.005) this.lerpPreset(p, p, this.presets.dustStorm!, this.dustBlend);
 
-    if (scene.background instanceof THREE.Color) scene.background.copy(p.bg);
-    if (scene.fog && (scene.fog as THREE.FogExp2).color) {
-      const fog = scene.fog as THREE.FogExp2;
+    if (this.scene.background instanceof THREE.Color) this.scene.background.copy(p.bg);
+    if (this.scene.fog && (this.scene.fog as THREE.FogExp2).color) {
+      const fog = this.scene.fog as THREE.FogExp2;
       fog.color.copy(p.fog);
       fog.density = p.fogDensity;
     }
 
-    // Keep DirectionalLight above horizon: follow sun by day, smoothly hand off to moon at night
-    if (sunElev >= 0) {
-      activeLightPos.set(sunBodyPos.x, Math.max(4.5, sunBodyPos.y), sunBodyPos.z);
-    } else {
-      activeLightPos.set(-sunBodyPos.x, Math.max(8, -sunBodyPos.y), -sunBodyPos.z);
-    }
+    if (sunElev >= 0) this.activeLightPos.set(this.sunBodyPos.x, Math.max(4.5, this.sunBodyPos.y), this.sunBodyPos.z);
+    else this.activeLightPos.set(-this.sunBodyPos.x, Math.max(8, -this.sunBodyPos.y), -this.sunBodyPos.z);
 
-    sunLight.color.copy(p.sunColor);
-    sunLight.intensity = p.sunIntensity;
-    sunLight.position.copy(activeLightPos);
-
-    hemiLight.color.copy(p.hemiSky);
-    hemiLight.groundColor.copy(p.hemiGround);
-    hemiLight.intensity = p.hemiIntensity;
+    this.sunLight.color.copy(p.sunColor);
+    this.sunLight.intensity = p.sunIntensity;
+    this.sunLight.position.copy(this.activeLightPos);
+    this.hemiLight.color.copy(p.hemiSky);
+    this.hemiLight.groundColor.copy(p.hemiGround);
+    this.hemiLight.intensity = p.hemiIntensity;
 
     const nightFactor = THREE.MathUtils.smoothstep(-sunElev, -0.05, 0.25);
-    const targetIndoor = Math.min(1.0, nightFactor * 0.85 + rainBlend * 0.35);
-    currentIndoorLight += (targetIndoor - currentIndoorLight) * Math.min(1, 2.0 * dt);
-    options.onIndoorLightChange?.(currentIndoorLight);
+    const targetIndoor = Math.min(1.0, nightFactor * 0.85 + this.rainBlend * 0.35);
+    this.currentIndoorLight += (targetIndoor - this.currentIndoorLight) * Math.min(1, 2.0 * dt);
+    this.options.onIndoorLightChange?.(this.currentIndoorLight);
 
-    sunMoon.update(sunBodyPos, timeOfDay, condition);
-    rain.update(dt, condition === "rain", p.rainOpacity);
+    this.sunMoon.update(this.sunBodyPos, this.timeOfDay, this.condition);
+    this.rain.update(dt, this.condition === "rain", p.rainOpacity);
   }
-
-  return {
-    update,
-    setTimeOfDay,
-    setCondition,
-    toggleTimeOfDay,
-    toggleCondition,
-    toggleAutoCycle,
-    getState,
-  };
 }
+
+export const initWeather = (
+  scene: THREE.Scene,
+  sunLight: THREE.DirectionalLight,
+  hemiLight: THREE.HemisphereLight,
+  options?: WeatherOptions
+): WeatherSystem => new WeatherController(scene, sunLight, hemiLight, options);

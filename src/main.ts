@@ -28,6 +28,8 @@ import { QUALITY } from "@/core/quality.js";
 import { initOnboarding } from "@/ui/onboarding.js";
 import { initPhotoMode } from "@/ui/photo-mode.js";
 import { initPropPlacer } from "@/ui/build-mode.js";
+import { registerCommands } from "@/core/commands.js";
+import { updateSpatialAudio } from "@/gameplay/spatial-audio.js";
 
 const { scene, camera, renderer, controls, sunLight, hemiLight, render, setPostProcessing } = initScene();
 const cameraController = initCameraController(camera, controls);
@@ -37,7 +39,7 @@ const buildingBoxes: THREE.Box3[] = [];
 const ground = initDesertGround(scene);
 const world = loadWorld(scene, controls, camera, renderer, buildingBoxes, {
   onLoad: (townRoot) => {
-    CollisionWorld.getInstance().setSurfaceMeshes(world.getBuildings().map((b) => b.root));
+    CollisionWorld.getInstance().setSurfaceMeshes([townRoot]);
     // Build BVH trees incrementally (8 meshes/frame) so startup never freezes
     const bvhQueue: THREE.BufferGeometry[] = [];
     const seenGeos = new Set<THREE.BufferGeometry>();
@@ -116,6 +118,10 @@ const onboarding = initOnboarding({ camera, controls, npcs, getBuildings: world.
 const npcControl = initNPCControl({
   controls,
   npcs,
+  getExtraNPCs: horses.getRiders,
+  getHorsePositions: horses.getPositions,
+  onToggleMount: horses.togglePlayerMount,
+  getMountedHorsePose: horses.getPlayerHorsePose,
   onGunshot: (pos) => {
     audio.playGunshot();
     if (pos) setTimeout(() => particles.spawnBloodPool(pos.x, pos.y, pos.z), 450);
@@ -155,13 +161,16 @@ const inspector = initInspector({
   },
 });
 
+registerCommands({
+  toggleRideHorse: () => horses.togglePlayerMount(controls.target),
+  isRidingHorse: () => Boolean(horses.getPlayerHorsePose()),
+  toggleBuildMode: () => propPlacer.toggle(),
+  togglePhotoMode: () => photoMode.toggle(),
+});
+
 let inspectIdx = 0;
 Object.assign(window, {
   __npcs: npcs,
-  __toggleRideHorse: () => horses.togglePlayerMount(controls.target),
-  __isRidingHorse: () => Boolean(horses.getPlayerHorsePose()),
-  __toggleBuildMode: () => propPlacer.toggle(),
-  __togglePhotoMode: () => photoMode.toggle(),
   inspectNPC: (i?: number) => inspector.inspectNPCByIndex(typeof i === "number" ? i : inspectIdx++),
   triggerConversation: (i = 0, j = 1) => {
     if (npcs[i] && npcs[j]) conversations.triggerPairConversation(npcs[i]!, npcs[j]!);
@@ -230,52 +239,12 @@ function animate() {
   world.update(dt);
   weather.update(dt);
   audio.update(dt);
-  let closestSaloon = Infinity;
-  const bldgs = world.getBuildings();
-  for (let i = 0; i < bldgs.length; i++) {
-    const b = bldgs[i]!;
-    if (/saloon/i.test(b.label)) {
-      const d = camera.position.distanceTo(b.entryPos);
-      if (d < closestSaloon) closestSaloon = d;
-    }
-  }
-  audio.updateSaloon(closestSaloon);
-
-  const windmills: readonly [number, number][] = [
-    [3.5, -23.0],
-    [40.5, 34.0],
-    [-27.5, 54.0],
-  ];
-  let closestWindmill = Infinity;
-  for (let i = 0; i < windmills.length; i++) {
-    const [wx, wz] = windmills[i]!;
-    const d = Math.hypot(camera.position.x - wx, camera.position.z - wz);
-    if (d < closestWindmill) closestWindmill = d;
-  }
-  audio.updateWindmill(closestWindmill);
-
   CrowdWorld.getInstance().update(dt);
   const npcEnv = { isRaining: wState.condition === "rain", isNight: wState.timeOfDay === "night" };
-  let nearbyNPCs = 0;
-  let closestWalkingDist = Infinity;
   for (let i = 0; i < npcs.length; i++) {
-    const n = npcs[i];
-    if (!n) continue;
-    n.update(dt, npcEnv);
-    if (n.model?.root.visible) {
-      const p = n.getPosition();
-      const dCamSq = camera.position.distanceToSquared(p);
-      const dTgtSq = controls.target.distanceToSquared(p);
-      const minSq = Math.min(dCamSq, dTgtSq);
-      if (minSq < 784) nearbyNPCs++;
-      if (n.getState() === "WALK" && minSq < 484) {
-        const d = Math.sqrt(minSq);
-        if (d < closestWalkingDist) closestWalkingDist = d;
-      }
-    }
+    npcs[i]?.update(dt, npcEnv);
   }
-  audio.updateCrowd(nearbyNPCs);
-  audio.updateFootsteps(closestWalkingDist);
+  updateSpatialAudio(camera.position, controls.target, world.getBuildings(), npcs, audio);
 
   // Dynamic town population: travelers periodically arrive from frontier gates when departed slots exist
   arrivalTimer -= dt;

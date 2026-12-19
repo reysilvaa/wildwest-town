@@ -7,58 +7,72 @@ const FILTERS = [
   { id: "noir", label: "Frontier Noir", css: "grayscale(1) contrast(1.28) brightness(0.95)" },
 ] as const;
 
-export function initPhotoMode(canvas: HTMLCanvasElement, renderNow: () => void) {
-  let active = false;
-  let filterIdx = 1;
+export class PhotoMode {
+  private active = false;
+  private filterIdx = 1;
+  private readonly bar: HTMLDivElement;
+  private readonly filterBtn: HTMLButtonElement;
 
-  const bar = document.createElement("div");
-  bar.className =
-    "fixed bottom-5 left-1/2 -translate-x-1/2 hidden items-center gap-2.5 px-3.5 py-2 rounded-lg bg-stone-950/85 border border-amber-500/50 text-amber-100 text-xs font-semibold tracking-wider z-[12000] backdrop-blur-sm";
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly renderNow: () => void
+  ) {
+    this.bar = document.createElement("div");
+    this.bar.className =
+      "fixed bottom-5 left-1/2 -translate-x-1/2 hidden items-center gap-2.5 px-3.5 py-2 rounded-lg bg-stone-950/85 border border-amber-500/50 text-amber-100 text-xs font-semibold tracking-wider z-[12000] backdrop-blur-sm";
 
-  const mkBtn = (label: string, onClick: () => void, accent = false) => {
+    this.filterBtn = this.makeButton("", () => this.cycleFilter());
+    this.bar.append(
+      this.filterBtn,
+      this.makeButton("SNAP [SPACE]", () => this.snap(), true),
+      this.makeButton("EXIT [P]", () => this.toggle(false))
+    );
+    document.body.appendChild(this.bar);
+    window.addEventListener("keydown", this.onKeyDown);
+  }
+
+  private makeButton(label: string, onClick: () => void, accent = false): HTMLButtonElement {
     const b = document.createElement("button");
     b.type = "button";
     b.textContent = label;
     b.className = `cursor-pointer px-2.5 py-1.5 rounded border border-amber-500/45 ${accent ? "bg-amber-600/40" : "bg-amber-900/30"} hover:bg-amber-600/50`;
     b.addEventListener("click", onClick);
     return b;
-  };
+  }
 
-  const applyFilter = () => {
-    const p = FILTERS[filterIdx]!;
-    canvas.style.filter = active ? p.css : "";
-    filterBtn.textContent = `FILTER: ${p.label.toUpperCase()} [F]`;
-  };
+  private applyFilter(): void {
+    const p = FILTERS[this.filterIdx]!;
+    this.canvas.style.filter = this.active ? p.css : "";
+    this.filterBtn.textContent = `FILTER: ${p.label.toUpperCase()} [F]`;
+  }
 
-  const snap = () => {
-    renderNow();
-    const out = Object.assign(document.createElement("canvas"), { width: canvas.width, height: canvas.height });
+  private cycleFilter(): void {
+    this.filterIdx = (this.filterIdx + 1) % FILTERS.length;
+    this.applyFilter();
+  }
+
+  public snap(): void {
+    this.renderNow();
+    const out = Object.assign(document.createElement("canvas"), { width: this.canvas.width, height: this.canvas.height });
     const ctx = out.getContext("2d");
     if (!ctx) return;
-    ctx.filter = FILTERS[filterIdx]!.css;
-    ctx.drawImage(canvas, 0, 0);
+    ctx.filter = FILTERS[this.filterIdx]!.css;
+    ctx.drawImage(this.canvas, 0, 0);
     Object.assign(document.createElement("a"), {
-      download: `wildwest-${FILTERS[filterIdx]!.id}-${Date.now()}.png`,
+      download: `wildwest-${FILTERS[this.filterIdx]!.id}-${Date.now()}.png`,
       href: out.toDataURL("image/png"),
     }).click();
-  };
+  }
 
-  const filterBtn = mkBtn("", () => {
-    filterIdx = (filterIdx + 1) % FILTERS.length;
-    applyFilter();
-  });
-  bar.append(filterBtn, mkBtn("SNAP [SPACE]", snap, true), mkBtn("EXIT [P]", () => toggle(false)));
-  document.body.appendChild(bar);
-
-  function toggle(force?: boolean) {
-    const next = typeof force === "boolean" ? force : !active;
-    if (next === active) return;
-    active = next;
-    bar.classList.toggle("hidden", !active);
-    bar.classList.toggle("flex", active);
+  public toggle(force?: boolean): void {
+    const next = typeof force === "boolean" ? force : !this.active;
+    if (next === this.active) return;
+    this.active = next;
+    this.bar.classList.toggle("hidden", !this.active);
+    this.bar.classList.toggle("flex", this.active);
     for (const el of Array.from(document.body.children) as HTMLElement[]) {
-      if (el === canvas || el === bar || el.tagName === "SCRIPT" || el.tagName === "STYLE") continue;
-      if (active) {
+      if (el === this.canvas || el === this.bar || el.tagName === "SCRIPT" || el.tagName === "STYLE") continue;
+      if (this.active) {
         el.dataset.photoDisplay ??= el.style.display;
         el.style.display = "none";
       } else if (el.dataset.photoDisplay !== undefined) {
@@ -66,17 +80,26 @@ export function initPhotoMode(canvas: HTMLCanvasElement, renderNow: () => void) 
         delete el.dataset.photoDisplay;
       }
     }
-    applyFilter();
+    this.applyFilter();
   }
 
-  window.addEventListener("keydown", (e) => {
+  public isActive = (): boolean => this.active;
+
+  private readonly onKeyDown = (e: KeyboardEvent): void => {
     if (isTypingTarget(e.target)) return;
     const k = e.key.toLowerCase();
-    if (k === "p") { e.preventDefault(); toggle(); }
-    else if (active && k === "escape") toggle(false);
-    else if (active && k === "f") { filterIdx = (filterIdx + 1) % FILTERS.length; applyFilter(); }
-    else if (active && e.code === "Space") { e.preventDefault(); snap(); }
-  });
+    if (k === "p") { e.preventDefault(); this.toggle(); }
+    else if (this.active && k === "escape") this.toggle(false);
+    else if (this.active && k === "f") this.cycleFilter();
+    else if (this.active && e.code === "Space") { e.preventDefault(); this.snap(); }
+  };
 
-  return { toggle, isActive: () => active };
+  public dispose(): void {
+    this.toggle(false);
+    window.removeEventListener("keydown", this.onKeyDown);
+    this.bar.remove();
+  }
 }
+
+export const initPhotoMode = (canvas: HTMLCanvasElement, renderNow: () => void): PhotoMode =>
+  new PhotoMode(canvas, renderNow);

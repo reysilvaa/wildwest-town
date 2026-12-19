@@ -1,5 +1,13 @@
 import * as THREE from "three";
 
+export function isIgnoredCollisionMesh(obj: THREE.Object3D): boolean {
+  const m = obj as THREE.Mesh;
+  if (!m.isMesh || !m.visible) return true;
+  if (/shaft|backdrop|__insp|wire|cable|line|rope|lantern|shadow|glow/i.test(m.name)) return true;
+  const mat = Array.isArray(m.material) ? m.material[0] : m.material;
+  return Boolean(mat && mat.transparent && mat.opacity < 0.85);
+}
+
 export interface WalkableSurface {
   minX: number;
   maxX: number;
@@ -65,25 +73,42 @@ export class CollisionWorld {
   private readonly wallOrigin = new THREE.Vector3();
   private readonly wallDir = new THREE.Vector3();
 
-  /** BVH-accelerated horizontal wall check at chest height (no invisible AABB walls). */
+  /** BVH-accelerated horizontal wall/prop check at knee & chest height (ignores shafts/wires/helpers). */
   public isWallBlocked(x: number, y: number, z: number, dx: number, dz: number, radius: number): boolean {
     if (this.surfaceMeshes.length === 0) return false;
     const len = Math.hypot(dx, dz);
     if (len < 1e-5) return false;
-    this.wallOrigin.set(x, y + 0.95, z);
     this.wallDir.set(dx / len, 0, dz / len);
-    (this.wallRaycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true;
     this.wallRaycaster.far = len + radius;
-    this.wallRaycaster.set(this.wallOrigin, this.wallDir);
-    const hits = this.wallRaycaster.intersectObjects(this.surfaceMeshes, true);
-    for (let i = 0; i < hits.length; i++) {
-      const h = hits[i]!;
-      const obj = h.object;
-      if (!(obj as THREE.Mesh).isMesh || /wire|cable|line|rope|lantern/i.test(obj.name)) continue;
-      if (h.point.y > y + 1.45 || h.point.y < y + 0.25) continue;
-      if (!h.face || Math.abs(h.face.normal.y) < 0.55) return true;
+    for (const hOff of [0.55, 1.05]) {
+      this.wallOrigin.set(x, y + hOff, z);
+      this.wallRaycaster.set(this.wallOrigin, this.wallDir);
+      const hits = this.wallRaycaster.intersectObjects(this.surfaceMeshes, true);
+      for (let i = 0; i < hits.length; i++) {
+        const h = hits[i]!;
+        if (isIgnoredCollisionMesh(h.object)) continue;
+        if (h.point.y > y + 1.45 || h.point.y < y + 0.25) continue;
+        if (!h.face || Math.abs(h.face.normal.y) < 0.55) return true;
+      }
     }
     return false;
+  }
+
+  /** Reusable axis-sliding horizontal step for both player-controlled NPCs and mounted horses. */
+  public moveWithSlide(
+    x: number,
+    y: number,
+    z: number,
+    dx: number,
+    dz: number,
+    radius: number,
+    isEntityBlocked?: (cx: number, cz: number) => boolean
+  ): { x: number; z: number } {
+    const candX = THREE.MathUtils.clamp(x + dx, -58, 58);
+    const candZ = THREE.MathUtils.clamp(z + dz, -58, 58);
+    const nx = !this.isWallBlocked(x, y, z, dx, 0, radius) && !isEntityBlocked?.(candX, z) ? candX : x;
+    const nz = !this.isWallBlocked(nx, y, z, 0, dz, radius) && !isEntityBlocked?.(nx, candZ) ? candZ : z;
+    return { x: nx, z: nz };
   }
 
   public addBox(box: THREE.Box3): void {

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { Crowd, type CrowdAgent, type CrowdAgentParams, init } from "@recast-navigation/core";
 import { threeToSoloNavMesh } from "@recast-navigation/three";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
+import { isIgnoredCollisionMesh } from "@/core/collision.js";
 
 export interface AgentRegistration {
   id: string;
@@ -86,15 +87,24 @@ export class CrowdWorld {
       }
       tempGeos.push(unitBoxGeo);
 
+      const meshBox = new THREE.Box3();
       for (let i = 0; i < townRoot.children.length; i++) {
         const group = townRoot.children[i]!;
-        if (!group.visible) continue;
-        box.setFromObject(group);
+        if (!group.visible || /wire|cable|line|light|shaft/i.test(group.name)) continue;
+
+        // Compute AABB only from solid ground-level meshes (exclude overhead cables, light shafts, helpers)
+        box.makeEmpty();
+        group.traverse((c) => {
+          if (isIgnoredCollisionMesh(c)) return;
+          meshBox.setFromObject(c);
+          if (meshBox.isEmpty() || meshBox.min.y > 1.8) return;
+          box.union(meshBox);
+        });
         if (box.isEmpty()) continue;
         box.getSize(size);
         box.getCenter(center);
-        // Skip tiny decorative items (<0.25m) or flat ground decals (<0.32m tall)
-        if (Math.max(size.x, size.z) < 0.25 || box.max.y < 0.32) continue;
+        // Skip tiny decorative items (<0.25m), flat decals (<0.32m), or huge spanning groups (>28m)
+        if (Math.max(size.x, size.z) < 0.25 || Math.max(size.x, size.z) > 28 || box.max.y < 0.32) continue;
 
         // In Recast, a tall hollow BoxGeometry above groundMesh leaves walkable floor inside!
         // Capping blocker height to 1.35m (< walkableHeight 1.75m, > walkableClimb 0.5m)
@@ -103,7 +113,7 @@ export class CrowdWorld {
         const blockerH = 1.35;
         const proxy = new THREE.Mesh(unitBoxGeo, mat);
         proxy.position.set(center.x, gy + blockerH * 0.5, center.z);
-        proxy.scale.set(size.x, blockerH, size.z);
+        proxy.scale.set(Math.max(0.2, size.x - 0.3), blockerH, Math.max(0.2, size.z - 0.3));
         proxy.updateMatrixWorld(true);
         meshes.push(proxy);
       }

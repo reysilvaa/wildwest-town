@@ -282,9 +282,16 @@ export class NPC implements NPCController {
       const seed = this.options.modelIndex ?? Math.floor(Math.random() * 100);
       for (const [name, clips] of animMap) {
         if (clips.length > 0) {
-          // Each NPC gets its own Idle/Walk/Wave variation for organic town diversity
-          const picked = clips[(seed + (name === "Walk" ? 1 : name === "Wave" ? 2 : 0)) % clips.length]!;
-          modelObj.animations.set(name, picked);
+          if (name === "Walk") {
+            const byDur = [...clips].sort((a, b) => a.duration - b.duration);
+            // Shortest cycle = Run/Jog, longest cycles = Walk; every NPC gets both
+            modelObj.animations.set("Run", byDur[0]!);
+            const walkPool = byDur.length > 1 ? byDur.slice(1) : byDur;
+            modelObj.animations.set("Walk", walkPool[seed % walkPool.length]!);
+          } else {
+            const picked = clips[(seed + (name === "Wave" ? 2 : 0)) % clips.length]!;
+            modelObj.animations.set(name, picked);
+          }
         }
       }
     } catch (err) {

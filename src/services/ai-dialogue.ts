@@ -1,47 +1,8 @@
-/**
- * AI Frontier Dialogue Service
- * Calls OpenAI-compatible LLM endpoint (default https://api.rdhx.tech/v1/chat/completions)
- * with auto-gathered model list from /v1/models and fallback to frontier autonomy dialogue.
- */
-
 const API_URL = import.meta.env.VITE_AI_API_URL || "https://api.rdhx.tech/v1/chat/completions";
 const MODELS_URL = API_URL.replace(/\/chat\/completions\/?$/, "/models");
 const API_KEY = import.meta.env.VITE_AI_API_KEY || "";
 const FALLBACK_MODEL = "glm-5.3-flash";
 const REQUEST_TIMEOUT_MS = 18000;
-
-let cachedModelsPromise: Promise<string[]> | null = null;
-let modelCursor = 0;
-
-/**
- * Auto-gathers available model IDs from the OpenAI-compatible /models endpoint.
- */
-function getAvailableModels(): Promise<string[]> {
-  if (cachedModelsPromise) return cachedModelsPromise;
-  cachedModelsPromise = (async () => {
-    if (!API_KEY) return [FALLBACK_MODEL];
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    try {
-      const res = await fetch(MODELS_URL, {
-        headers: { Authorization: `Bearer ${API_KEY}` },
-        signal: controller.signal,
-      });
-      clearTimeout(timeoutId);
-      if (!res.ok) return [FALLBACK_MODEL];
-      const json = (await res.json()) as { data?: Array<{ id?: string }> };
-      const ids = (json.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
-      if (ids.length === 0) return [FALLBACK_MODEL];
-      // Prefer fast/flash models first for low-latency NPC dialogue
-      ids.sort((a, b) => Number(/flash|mini|fast|lite/i.test(b)) - Number(/flash|mini|fast|lite/i.test(a)));
-      return ids;
-    } catch {
-      clearTimeout(timeoutId);
-      return [FALLBACK_MODEL];
-    }
-  })();
-  return cachedModelsPromise;
-}
 
 export interface DialogueRequest {
   speaker: string;
@@ -52,15 +13,6 @@ export interface DialogueRequest {
   weather?: "clear" | "rain" | "dust";
 }
 
-const npcMemory = new Map<string, string[]>();
-const remember = (speaker: string, line: string) => {
-  const list = npcMemory.get(speaker) ?? [];
-  list.push(line);
-  if (list.length > 3) list.shift();
-  npcMemory.set(speaker, list);
-};
-
-// Fallback bank of authentic frontier dialogue pairs and ambient lines
 const FALLBACK_CONVERSATIONS: Record<string, string[]> = {
   greetings_start: [
     "Howdy partner, dry wind blowing off the ridge today.",
@@ -118,131 +70,142 @@ const FALLBACK_CONVERSATIONS: Record<string, string[]> = {
   ],
 };
 
-function getRandomItem(list: readonly string[]): string {
-  const index = Math.floor(Math.random() * list.length);
-  return list[index] ?? list[0] ?? "";
-}
+export class AIDialogueService {
+  private static instance: AIDialogueService | null = null;
+  private cachedModelsPromise: Promise<string[]> | null = null;
+  private modelCursor = 0;
+  private readonly npcMemory = new Map<string, string[]>();
 
-/**
- * Generates autonomous fallback dialogue without calling the network.
- */
-function getFallbackDialogue(request: DialogueRequest): string {
-  const { location = "", previousLine } = request;
-  const locLower = location.toLowerCase();
-
-  if (previousLine) {
-    if (/howdy|hello|hi\b|halo|hai|hey\b|morning|pagi|malam/i.test(previousLine)) {
-      return "Howdy, stranger! Welcome to our frontier town.";
-    }
-    if (locLower.includes("saloon")) return getRandomItem(FALLBACK_CONVERSATIONS["saloon_reply"]!);
-    if (locLower.includes("sheriff")) return getRandomItem(FALLBACK_CONVERSATIONS["sheriff_reply"]!);
-    if (locLower.includes("bank")) return getRandomItem(FALLBACK_CONVERSATIONS["bank_reply"]!);
-    return getRandomItem(FALLBACK_CONVERSATIONS["greetings_reply"]!);
+  public static getInstance(): AIDialogueService {
+    if (!AIDialogueService.instance) AIDialogueService.instance = new AIDialogueService();
+    return AIDialogueService.instance;
   }
 
-  if (locLower.includes("saloon")) return getRandomItem(FALLBACK_CONVERSATIONS["saloon_start"]!);
-  if (locLower.includes("sheriff")) return getRandomItem(FALLBACK_CONVERSATIONS["sheriff_start"]!);
-  if (locLower.includes("bank")) return getRandomItem(FALLBACK_CONVERSATIONS["bank_start"]!);
-  if (!request.listener) return getRandomItem(FALLBACK_CONVERSATIONS["solo_ambient"]!);
-  return getRandomItem(FALLBACK_CONVERSATIONS["greetings_start"]!);
-}
-
-/**
- * Calls the AI endpoint to generate contextual dialogue for NPCs.
- * Gracefully falls back to hardcoded autonomy dialogue on timeout, error, or network drop.
- */
-export async function requestAIDialogue(request: DialogueRequest): Promise<string> {
-  const { speaker, listener, location = "Frontier Town", previousLine, timeOfDay = "day", weather = "clear" } = request;
-
-  const envContext = `Time: ${timeOfDay}, weather: ${weather === "dust" ? "sandstorm" : weather}.`;
-  const past = npcMemory.get(speaker);
-  const memoryHint = past?.length ? ` Recent: ${past.slice(-2).join(" | ")}.` : "";
-
-  let prompt = "";
-  if (listener === "Stranger" && previousLine) {
-    prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885) near ${location}. ${envContext}${memoryHint} A visitor just asked/said to you: "${previousLine}". Answer them directly in character in ONE short natural sentence (max 18 words), matching the visitor's language (Indonesian if they wrote Indonesian, English if English). Plain text only, no quotes or emojis.`;
-  } else if (listener && previousLine) {
-    prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885). ${envContext}${memoryHint} ${listener} just said to you: "${previousLine}". Reply in ONE short, natural sentence (max 10 words) in authentic frontier dialect. Do not use quotes, emojis, or stage directions.`;
-  } else if (listener) {
-    prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885). ${envContext} You meet ${listener} near the ${location}. Say ONE short opening line (max 10 words) in authentic frontier cowboy dialect. Do not use quotes, emojis, or stage directions.`;
-  } else {
-    prompt = `You are ${speaker}, resting near the ${location} in an 1885 frontier town. ${envContext} Speak ONE short ambient thought or mutter (max 8 words) to yourself. Do not use quotes, emojis, or stage directions.`;
+  private remember(speaker: string, line: string): void {
+    const list = this.npcMemory.get(speaker) ?? [];
+    list.push(line);
+    if (list.length > 3) list.shift();
+    this.npcMemory.set(speaker, list);
   }
 
-  const models = await getAvailableModels();
-  const model = models[modelCursor % models.length] ?? FALLBACK_MODEL;
+  private pick(list: readonly string[]): string {
+    return list[Math.floor(Math.random() * list.length)] ?? list[0] ?? "";
+  }
 
-  const payload = {
-    model,
-    messages: [
-      {
-        role: "system",
-        content: "You are an NPC dialogue writer for a gritty 1885 Western frontier video game. Keep responses under 10 words, rugged, period-accurate, strictly plain text with zero quotes or emojis.",
-      },
-      {
-        role: "user",
-        content: prompt,
-      },
-    ],
-    max_tokens: listener === "Stranger" ? 90 : 35,
-    temperature: 0.8,
-  };
+  private getAvailableModels(): Promise<string[]> {
+    if (this.cachedModelsPromise) return this.cachedModelsPromise;
+    this.cachedModelsPromise = (async () => {
+      if (!API_KEY) return [FALLBACK_MODEL];
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+      try {
+        const res = await fetch(MODELS_URL, {
+          headers: { Authorization: `Bearer ${API_KEY}` },
+          signal: controller.signal,
+        });
+        clearTimeout(timeoutId);
+        if (!res.ok) return [FALLBACK_MODEL];
+        const json = (await res.json()) as { data?: Array<{ id?: string }> };
+        const ids = (json.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
+        if (ids.length === 0) return [FALLBACK_MODEL];
+        ids.sort((a, b) => Number(/flash|mini|fast|lite/i.test(b)) - Number(/flash|mini|fast|lite/i.test(a)));
+        return ids;
+      } catch {
+        clearTimeout(timeoutId);
+        return [FALLBACK_MODEL];
+      }
+    })();
+    return this.cachedModelsPromise;
+  }
 
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  private getFallbackDialogue(request: DialogueRequest): string {
+    const { location = "", previousLine } = request;
+    const locLower = location.toLowerCase();
+    if (previousLine) {
+      if (/howdy|hello|hi\b|halo|hai|hey\b|morning|pagi|malam/i.test(previousLine)) {
+        return "Howdy, stranger! Welcome to our frontier town.";
+      }
+      if (locLower.includes("saloon")) return this.pick(FALLBACK_CONVERSATIONS["saloon_reply"]!);
+      if (locLower.includes("sheriff")) return this.pick(FALLBACK_CONVERSATIONS["sheriff_reply"]!);
+      if (locLower.includes("bank")) return this.pick(FALLBACK_CONVERSATIONS["bank_reply"]!);
+      return this.pick(FALLBACK_CONVERSATIONS["greetings_reply"]!);
+    }
+    if (locLower.includes("saloon")) return this.pick(FALLBACK_CONVERSATIONS["saloon_start"]!);
+    if (locLower.includes("sheriff")) return this.pick(FALLBACK_CONVERSATIONS["sheriff_start"]!);
+    if (locLower.includes("bank")) return this.pick(FALLBACK_CONVERSATIONS["bank_start"]!);
+    if (!request.listener) return this.pick(FALLBACK_CONVERSATIONS["solo_ambient"]!);
+    return this.pick(FALLBACK_CONVERSATIONS["greetings_start"]!);
+  }
 
-  try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${API_KEY}`,
-      },
-      body: JSON.stringify(payload),
-      signal: controller.signal,
-    });
+  public async request(request: DialogueRequest): Promise<string> {
+    const { speaker, listener, location = "Frontier Town", previousLine, timeOfDay = "day", weather = "clear" } = request;
+    const envContext = `Time: ${timeOfDay}, weather: ${weather === "dust" ? "sandstorm" : weather}.`;
+    const past = this.npcMemory.get(speaker);
+    const memoryHint = past?.length ? ` Recent: ${past.slice(-2).join(" | ")}.` : "";
 
-    clearTimeout(timeoutId);
-
-    if (!res.ok) {
-      modelCursor++;
-      console.warn(`[AI Dialogue] API returned ${res.status} (${model}). Falling back to autonomy.`);
-      return getFallbackDialogue(request);
+    let prompt = "";
+    if (listener === "Stranger" && previousLine) {
+      prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885) near ${location}. ${envContext}${memoryHint} A visitor just asked/said to you: "${previousLine}". Answer them directly in character in ONE short natural sentence (max 18 words), matching the visitor's language (Indonesian if they wrote Indonesian, English if English). Plain text only, no quotes or emojis.`;
+    } else if (listener && previousLine) {
+      prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885). ${envContext}${memoryHint} ${listener} just said to you: "${previousLine}". Reply in ONE short, natural sentence (max 10 words) in authentic frontier dialect. Do not use quotes, emojis, or stage directions.`;
+    } else if (listener) {
+      prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885). ${envContext} You meet ${listener} near the ${location}. Say ONE short opening line (max 10 words) in authentic frontier cowboy dialect. Do not use quotes, emojis, or stage directions.`;
+    } else {
+      prompt = `You are ${speaker}, resting near the ${location} in an 1885 frontier town. ${envContext} Speak ONE short ambient thought or mutter (max 8 words) to yourself. Do not use quotes, emojis, or stage directions.`;
     }
 
-    interface ChatCompletionResponse {
-      choices?: {
-        message?: {
-          content?: string;
-        };
-      }[];
-    }
+    const models = await this.getAvailableModels();
+    const model = models[this.modelCursor % models.length] ?? FALLBACK_MODEL;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-    // SAFETY: Response is parsed from OpenAI-compatible JSON schema
-    const data = (await res.json()) as ChatCompletionResponse;
-    const content = data.choices?.[0]?.message?.content?.trim();
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${API_KEY}` },
+        body: JSON.stringify({
+          model,
+          messages: [
+            {
+              role: "system",
+              content: "You are an NPC dialogue writer for a gritty 1885 Western frontier video game. Keep responses under 10 words, rugged, period-accurate, strictly plain text with zero quotes or emojis.",
+            },
+            { role: "user", content: prompt },
+          ],
+          max_tokens: listener === "Stranger" ? 90 : 35,
+          temperature: 0.8,
+        }),
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
 
-    if (content && content.length > 0) {
-      const cleaned = content
+      if (!res.ok) {
+        this.modelCursor++;
+        const fallback = this.getFallbackDialogue(request);
+        this.remember(speaker, fallback);
+        return fallback;
+      }
+
+      // SAFETY: Response is parsed from OpenAI-compatible JSON schema
+      const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
+      const cleaned = data.choices?.[0]?.message?.content
+        ?.trim()
         .replace(/\n\s*-\s*Free AI access[\s\S]*/i, "")
         .replace(/^["']|["']$/g, "")
         .replace(/\n[\s\S]*/g, "")
         .trim();
-      if (cleaned.length > 0) {
-        const finalLine = cleaned.slice(0, 160);
-        remember(speaker, finalLine);
-        return finalLine;
-      }
-    }
 
-    const fallback = getFallbackDialogue(request);
-    remember(speaker, fallback);
-    return fallback;
-  } catch (err: unknown) {
-    clearTimeout(timeoutId);
-    // Network error or timeout: seamlessly use local autonomy fallback
-    const fallback = getFallbackDialogue(request);
-    remember(speaker, fallback);
-    return fallback;
+      const finalLine = cleaned && cleaned.length > 0 ? cleaned.slice(0, 160) : this.getFallbackDialogue(request);
+      this.remember(speaker, finalLine);
+      return finalLine;
+    } catch {
+      clearTimeout(timeoutId);
+      const fallback = this.getFallbackDialogue(request);
+      this.remember(speaker, fallback);
+      return fallback;
+    }
   }
 }
+
+export const requestAIDialogue = (request: DialogueRequest): Promise<string> =>
+  AIDialogueService.getInstance().request(request);
