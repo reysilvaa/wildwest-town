@@ -208,24 +208,28 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
     if (!selected) { drawer.classList.remove("open"); lastSig = ""; return; }
     if (selected.kind === "npc") {
       const n = selected.npc, p = n.getPosition(), st = n.getState(), act = n.getCurrentActivity(), bldg = n.getCurrentBuilding();
+      const isDead = st === "DEAD";
       const sig = `n:${n.id}:${st}:${act}:${bldg ?? ""}:${following ? 1 : 0}:${lastReply}:${p.x.toFixed(0)},${p.z.toFixed(0)}`;
       if (!force && sig === lastSig) return;
       lastSig = sig;
-      const replyHtml = lastReply
+      const replyHtml = !isDead && lastReply
         ? `<div class="insp-reply" style="margin:6px 0 8px;padding:7px 9px;border-radius:7px;background:rgba(107,68,42,0.16);font-size:12px;font-style:italic;color:#2c1810">"${lastReply}"</div>`
         : "";
+      const interactHtml = isDead
+        ? `<div style="margin:10px 0 4px;padding:8px;border-radius:7px;background:rgba(120,18,18,0.14);color:#6e1414;font-size:12px;font-style:italic;text-align:center">Rest in peace. Fallen in a frontier duel.</div>`
+        : `${replyHtml}` +
+          `<form class="insp-chat" style="display:flex;gap:6px;margin:8px 0">` +
+          `<input type="text" placeholder="Ask ${n.name}..." maxlength="90" style="flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid rgba(107,68,42,0.45);background:rgba(255,248,236,0.9);color:#2c1810;font-size:12px"/>` +
+          `<button class="insp-btn alt" type="submit" style="flex:0 0 auto;padding:6px 10px;font-size:11px">Ask</button></form>` +
+          `<div class="insp-acts"><button class="insp-btn" data-act="follow">${following ? "Unfollow" : "Follow"}</button><button class="insp-btn alt" data-act="talk">Greet</button></div>`;
       body.innerHTML =
         `<div class="insp-head"><img class="insp-av" src="${n.getPortraitUrl()}" alt="${n.name}"/><div>` +
-        `<div class="insp-name">${n.name}</div><div class="insp-tags"><span class="insp-tag red">${st}</span><span class="insp-tag">${n.getZone()}</span></div></div>` +
+        `<div class="insp-name">${n.name}</div><div class="insp-tags"><span class="insp-tag red">${isDead ? "DECEASED" : st}</span><span class="insp-tag">${n.getZone()}</span></div></div>` +
         `<button class="insp-x" data-act="close" title="Close (Esc)">${closeIcon}</button></div>` +
-        `<div class="insp-grid"><span class="insp-k">Activity</span><span class="insp-v">${st === "INDOORS" && bldg ? `Inside ${bldg}` : act}</span>` +
+        `<div class="insp-grid"><span class="insp-k">Activity</span><span class="insp-v">${isDead ? "Fallen in a Duel" : st === "INDOORS" && bldg ? `Inside ${bldg}` : act}</span>` +
         `<span class="insp-k">District</span><span class="insp-v">${n.getZone().toUpperCase()} TOWN</span>` +
         `<span class="insp-k">Position</span><span class="insp-v">${p.x.toFixed(1)}, ${p.z.toFixed(1)}</span></div>` +
-        replyHtml +
-        `<form class="insp-chat" style="display:flex;gap:6px;margin:8px 0">` +
-        `<input type="text" placeholder="Ask ${n.name}..." maxlength="90" style="flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid rgba(107,68,42,0.45);background:rgba(255,248,236,0.9);color:#2c1810;font-size:12px"/>` +
-        `<button class="insp-btn alt" type="submit" style="flex:0 0 auto;padding:6px 10px;font-size:11px">Ask</button></form>` +
-        `<div class="insp-acts"><button class="insp-btn" data-act="follow">${following ? "Unfollow" : "Follow"}</button><button class="insp-btn alt" data-act="talk">Greet</button></div>`;
+        interactHtml;
     } else {
       const b = selected.building;
       const isSaloon = /saloon/i.test(b.label);

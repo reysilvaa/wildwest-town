@@ -1,6 +1,6 @@
 import { Howl } from "howler";
 
-export type TimeOfDay = "day" | "sunset" | "night";
+type TimeOfDay = "day" | "sunset" | "night";
 
 export interface AudioOptions {
   dayBgmUrl?: string;
@@ -103,9 +103,11 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
   let saloonTrack: Howl | null = null;
   let saloonTrackIdx = Math.floor(Math.random() * SALOON_PLAYLIST.length);
   let saloonTargetVol = 0;
+  let saloonActive = false;
 
   function loadSaloonTrack(idx: number): Howl {
     saloonTrack?.unload();
+    saloonActive = false;
     const src = SALOON_PLAYLIST[idx % SALOON_PLAYLIST.length] ?? saloonAudioUrl;
     const h = new Howl({
       src: [src],
@@ -114,7 +116,10 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
       onend: () => {
         saloonTrackIdx = (saloonTrackIdx + 1 + Math.floor(Math.random() * (SALOON_PLAYLIST.length - 1))) % SALOON_PLAYLIST.length;
         const next = loadSaloonTrack(saloonTrackIdx);
-        if (saloonTargetVol > 0.005) next.play();
+        if (saloonTargetVol > 0.005) {
+          saloonActive = true;
+          next.play();
+        }
       },
     });
     saloonTrack = h;
@@ -232,25 +237,34 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
   function nextSaloonTrack(): void {
     saloonTrackIdx = (saloonTrackIdx + 1) % SALOON_PLAYLIST.length;
     const next = loadSaloonTrack(saloonTrackIdx);
-    if (saloonTargetVol > 0.005) next.play();
+    if (saloonTargetVol > 0.005) {
+      saloonActive = true;
+      next.play();
+    }
   }
 
   function getSaloonState(): { title: string; playing: boolean } {
     const url = SALOON_PLAYLIST[saloonTrackIdx % SALOON_PLAYLIST.length] ?? saloonAudioUrl;
-    return { title: formatTrackTitle(url), playing: Boolean(saloonTrack?.playing() && saloonTargetVol > 0.01) };
+    return { title: formatTrackTitle(url), playing: saloonActive && saloonTargetVol > 0.01 };
   }
 
   function updateSaloon(closestDist: number): void {
     if (!started || closestDist > 26) {
       saloonTargetVol = 0;
-      if (saloonTrack?.playing()) saloonTrack.pause();
+      if (saloonActive) {
+        saloonActive = false;
+        saloonTrack?.pause();
+      }
       return;
     }
     const atten = Math.max(0, 1 - closestDist / 26);
     const timeBoost = currentTime === "night" ? 1.15 : currentTime === "sunset" ? 1.0 : 0.75;
     saloonTargetVol = Math.min(0.45, 0.42 * atten * atten * timeBoost);
     const track = saloonTrack ?? loadSaloonTrack(saloonTrackIdx);
-    if (!track.playing()) track.play();
+    if (!saloonActive) {
+      saloonActive = true;
+      track.play();
+    }
     track.volume(saloonTargetVol);
   }
 

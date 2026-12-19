@@ -2,7 +2,7 @@ import * as THREE from "three";
 import type { TownCameraControls } from "@/core/scene.js";
 import { QUALITY } from "@/core/quality.js";
 
-export interface TownLightsConfig {
+interface TownLightsConfig {
   indoor?: Array<{ pos: [number, number, number]; color: number; maxIntensity: number; distance: number; decay: number }>;
   lanterns?: Array<[number, number, number]>;
   windowSpills?: Array<{ origin: [number, number, number]; target: [number, number, number]; angle: number; penumbra: number; distance: number; maxIntensity: number }>;

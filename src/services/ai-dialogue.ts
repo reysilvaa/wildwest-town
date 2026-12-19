@@ -16,7 +16,7 @@ let modelCursor = 0;
 /**
  * Auto-gathers available model IDs from the OpenAI-compatible /models endpoint.
  */
-export function getAvailableModels(): Promise<string[]> {
+function getAvailableModels(): Promise<string[]> {
   if (cachedModelsPromise) return cachedModelsPromise;
   cachedModelsPromise = (async () => {
     if (!API_KEY) return [FALLBACK_MODEL];
@@ -116,7 +116,7 @@ function getRandomItem(list: readonly string[]): string {
 /**
  * Generates autonomous fallback dialogue without calling the network.
  */
-export function getFallbackDialogue(request: DialogueRequest): string {
+function getFallbackDialogue(request: DialogueRequest): string {
   const { location = "", previousLine } = request;
   const locLower = location.toLowerCase();
 

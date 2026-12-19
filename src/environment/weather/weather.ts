@@ -3,8 +3,6 @@ import { initSunMoon, type SunMoonSystem, type TimeOfDay, type WeatherCondition 
 import { initRain, type RainSystem } from "@/environment/weather/rain.js";
 import { initSettingsMenu, type SettingsMenu } from "@/ui/settings-menu.js";
 
-export type { TimeOfDay, WeatherCondition };
-
 export interface WeatherOptions {
   initialTime?: TimeOfDay;
   initialCondition?: WeatherCondition;

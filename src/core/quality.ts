@@ -1,6 +1,6 @@
 import { IS_MOBILE } from "@/ui/mobile.js";
 
-export type QualityTier = "low" | "medium" | "high";
+type QualityTier = "low" | "medium" | "high";
 
 export interface QualityPreset {
   readonly tier: QualityTier;

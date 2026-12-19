@@ -1,5 +1,3 @@
-import * as THREE from "three";
-
 export function getGroundHeightOnly(
   x: number,
   z: number,
@@ -23,19 +21,4 @@ export function getGroundHeightOnly(
     }
   }
   return blend * (dunes + mesa);
-}
-
-export function getGroundElevation(
-  x: number,
-  z: number,
-  tcX = 10,
-  tcZ = -5,
-  flatRadius = 85
-): { height: number; normal: THREE.Vector3 } {
-  const height = getGroundHeightOnly(x, z, tcX, tcZ, flatRadius);
-  const eps = 0.2;
-  const hX = getGroundHeightOnly(x + eps, z, tcX, tcZ, flatRadius);
-  const hZ = getGroundHeightOnly(x, z + eps, tcX, tcZ, flatRadius);
-  const normal = new THREE.Vector3(height - hX, eps, height - hZ).normalize();
-  return { height, normal };
 }

@@ -1,7 +1,5 @@
 import * as THREE from "three";
-import { getGroundElevation, getGroundHeightOnly } from "@/environment/terrain/height.js";
-
-export { getGroundElevation, getGroundHeightOnly };
+import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 
 export interface GroundOptions {
   size?: number;

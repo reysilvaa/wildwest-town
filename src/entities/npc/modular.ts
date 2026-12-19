@@ -22,7 +22,7 @@ export interface ModularPartsConfig {
   holsterColor?: number | THREE.Color;
 }
 
-export const WESTERN_OUTFIT_PALETTE = [
+const WESTERN_OUTFIT_PALETTE = [
   0x6b4423, // Rawhide Saddle Brown
   0xa68966, // Dusty Buckskin Tan
   0x262422, // Worn Undertaker Charcoal
@@ -35,7 +35,7 @@ export const WESTERN_OUTFIT_PALETTE = [
   0x4e2a1e, // Aged Mahogany Leather
 ];
 
-export const WESTERN_PANTS_PALETTE = [
+const WESTERN_PANTS_PALETTE = [
   0x262422, // Worn Charcoal Canvas
   0x2c3642, // Faded Indigo Denim
   0x4a392c, // Weathered Trail Brown
@@ -44,7 +44,7 @@ export const WESTERN_PANTS_PALETTE = [
   0x362a24, // Raw Umber Wool
 ];
 
-export const WESTERN_LEATHER_PALETTE = [
+const WESTERN_LEATHER_PALETTE = [
   0x5a3b22, // Saddle Brown Leather
   0x2b221c, // Dark Espresso Leather
   0x7a5634, // Rawhide Tan Leather
@@ -53,7 +53,7 @@ export const WESTERN_LEATHER_PALETTE = [
   0x4d2d1d, // Aged Mahogany Leather
 ];
 
-export const WESTERN_HAT_PALETTE = [
+const WESTERN_HAT_PALETTE = [
   0x5a3b22, // Weathered Saddle Leather
   0x2b241f, // Dark Espresso Felt
   0x8a6d4b, // Dusty Frontier Tan

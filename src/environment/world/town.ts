@@ -7,7 +7,7 @@ import { CollisionWorld } from "@/core/collision.js";
 import { initTownLighting } from "@/environment/world/lighting.js";
 import { QUALITY } from "@/core/quality.js";
 
-export interface TownInstance {
+interface TownInstance {
   asset: AssetKey;
   name?: string;
   label?: string;
@@ -23,7 +23,7 @@ export interface WorldOptions {
   onLoad?: (root: THREE.Group, bounds: THREE.Box3) => void;
 }
 
-export interface BuildingOccupant {
+interface BuildingOccupant {
   readonly id: string;
   readonly name: string;
   readonly portraitUrl: string;

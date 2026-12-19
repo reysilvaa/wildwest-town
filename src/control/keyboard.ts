@@ -1,4 +1,4 @@
-export const activeKeys = new Set<string>();
+const activeKeys = new Set<string>();
 
 export function isTypingTarget(el: EventTarget | null): boolean {
   return (

@@ -63,9 +63,9 @@ export async function createNPCRagdoll(
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
   const groundY = getGroundHeightOnly(npcRoot.position.x, npcRoot.position.z);
 
-  // Offset ground surface +0.12m above sand to account for clothing/mesh thickness around bone centers
+  // Place ground cuboid top face flush at groundY (limb collider radii provide exact mesh thickness)
   const groundBody = world.createRigidBody(
-    RAPIER.RigidBodyDesc.fixed().setTranslation(npcRoot.position.x, groundY + 0.02, npcRoot.position.z)
+    RAPIER.RigidBodyDesc.fixed().setTranslation(npcRoot.position.x, groundY - 0.1, npcRoot.position.z)
   );
   world.createCollider(
     RAPIER.ColliderDesc.cuboid(12, 0.1, 12).setFriction(0.55).setRestitution(0.04),
@@ -94,9 +94,16 @@ export async function createNPCRagdoll(
     );
   }
 
-  const LIMB_GROUPS = (0x0002 << 16) | 0x0001;
+  // Self-collision groups:
+  // - Group 1 (0x0001): ground & static world obstacles
+  // - Group 2 (0x0002): upper joints (elbows/knees) -> collide with ground & obstacles
+  // - Group 4 (0x0004): torso (hips/chest) -> collide with ground, obstacles, AND hands/feet
+  // - Group 8 (0x0008): extremities (hands/feet/hat) -> collide with ground, obstacles, torso, AND each other
+  const TORSO_GROUPS = (0x0004 << 16) | (0x0001 | 0x0008);
+  const MID_GROUPS = (0x0002 << 16) | 0x0001;
+  const END_GROUPS = (0x0008 << 16) | (0x0001 | 0x0004 | 0x0008);
 
-  const makeNode = (obj: THREE.Object3D, radius: number, mass: number): RAPIER.RigidBody => {
+  const makeNode = (obj: THREE.Object3D, radius: number, mass: number, groups = MID_GROUPS): RAPIER.RigidBody => {
     const wp = obj.getWorldPosition(new THREE.Vector3());
     const rb = world.createRigidBody(
       RAPIER.RigidBodyDesc.dynamic()
@@ -109,7 +116,7 @@ export async function createNPCRagdoll(
         .setMass(mass)
         .setFriction(0.45)
         .setRestitution(0.04)
-        .setCollisionGroups(LIMB_GROUPS),
+        .setCollisionGroups(groups),
       rb
     );
     return rb;
@@ -129,8 +136,8 @@ export async function createNPCRagdoll(
     );
   };
 
-  const bHips = makeNode(hips, 0.18, 10);
-  const bChest = makeNode(chest, 0.20, 12);
+  const bHips = makeNode(hips, 0.12, 10, TORSO_GROUPS);
+  const bChest = makeNode(chest, 0.14, 12, TORSO_GROUPS);
   connect(bHips, bChest);
 
   const links: LimbLink[] = [];
@@ -147,21 +154,21 @@ export async function createNPCRagdoll(
     maxLow: number
   ) => {
     if (!upper || !lower) return;
-    const bMid = makeNode(lower, r1, m1);
+    const bMid = makeNode(lower, r1, m1, MID_GROUPS);
     connect(rootBody, bMid);
     links.push({ bone: upper, child: lower, fromBody: rootBody, toBody: bMid, restLocalQ: upper.quaternion.clone(), maxSwingRad: maxUp });
     if (end) {
-      const bEnd = makeNode(end, r2, m2);
+      const bEnd = makeNode(end, r2, m2, END_GROUPS);
       connect(bMid, bEnd);
       links.push({ bone: lower, child: end, fromBody: bMid, toBody: bEnd, restLocalQ: lower.quaternion.clone(), maxSwingRad: maxLow });
     }
   };
 
   // Full natural shoulder range (PI) so the raised shooting arm drops flat onto the sand (not clamped to draw pose)
-  addLimb(bChest, lArm, lFore, lHand, 0.11, 0.09, 2.5, 1.5, Math.PI, 1.35);
-  addLimb(bChest, rArm, rFore, rHand, 0.11, 0.09, 2.5, 1.5, Math.PI, 1.35);
-  addLimb(bHips, lUpLeg, lLeg, lFoot, 0.13, 0.11, 3.0, 1.5, 1.15, 1.05);
-  addLimb(bHips, rUpLeg, rLeg, rFoot, 0.13, 0.11, 3.0, 1.5, 1.15, 1.05);
+  addLimb(bChest, lArm, lFore, lHand, 0.07, 0.055, 2.5, 1.5, Math.PI, 1.35);
+  addLimb(bChest, rArm, rFore, rHand, 0.07, 0.055, 2.5, 1.5, Math.PI, 1.35);
+  addLimb(bHips, lUpLeg, lLeg, lFoot, 0.09, 0.07, 3.0, 1.5, 1.15, 1.05);
+  addLimb(bHips, rUpLeg, rLeg, rFoot, 0.09, 0.07, 3.0, 1.5, 1.15, 1.05);
 
   const hipsRestQ = hips.quaternion.clone();
   const headRestQ = head?.quaternion.clone() ?? null;
@@ -227,7 +234,7 @@ export async function createNPCRagdoll(
           .setMass(0.35)
           .setFriction(0.75)
           .setRestitution(0.18)
-          .setCollisionGroups(LIMB_GROUPS),
+          .setCollisionGroups(END_GROUPS),
         hatBody
       );
       hatBody.applyImpulse(
@@ -256,7 +263,7 @@ export async function createNPCRagdoll(
     if (hips.parent) {
       hips.parent.updateWorldMatrix(true, false);
       const localGroundY = getGroundHeightOnly(ht.x, ht.z);
-      _pA.set(ht.x, Math.max(localGroundY + 0.20, ht.y), ht.z);
+      _pA.set(ht.x, Math.max(localGroundY + 0.10, ht.y), ht.z);
       hips.parent.worldToLocal(_pA);
       hips.position.copy(_pA);
       _tgt.set(ct.x - ht.x, ct.y - ht.y, ct.z - ht.z);
@@ -274,7 +281,8 @@ export async function createNPCRagdoll(
       const l = links[i]!;
       const ft = l.fromBody.translation();
       const tt = l.toBody.translation();
-      _tgt.set(tt.x - ft.x, tt.y - ft.y, tt.z - ft.z);
+      const minY = getGroundHeightOnly(tt.x, tt.z) + 0.08;
+      _tgt.set(tt.x - ft.x, Math.max(minY, tt.y) - ft.y, tt.z - ft.z);
       aimBoneWorld(l.bone, l.child, _tgt, l.restLocalQ, l.maxSwingRad, 0.55);
     }
 

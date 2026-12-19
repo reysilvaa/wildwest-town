@@ -7,7 +7,7 @@ import { QUALITY } from "@/core/quality.js";
 export * from "@/entities/npc/controller.js";
 export * from "@/entities/npc/modular.js";
 
-export const registeredNPCs: NPCController[] = [];
+const registeredNPCs: NPCController[] = [];
 
 // Interleaved across all 4 districts so every quality tier spreads evenly around town
 const NPC_SPAWNS: ReadonlyArray<{ pos: [number, number, number]; zone: NPCZone }> = [
@@ -59,7 +59,7 @@ export function spawnTownNPCs(
 /**
  * Factory function to instantiate, load, and register an NPC in the scene.
  */
-export function initNPC(
+function initNPC(
   scene: THREE.Scene,
   buildingBoxes: THREE.Box3[] = [],
   camera?: THREE.Camera,

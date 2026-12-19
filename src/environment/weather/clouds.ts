@@ -8,7 +8,7 @@ export interface CloudOptions {
   shadowTexSize?: number;
 }
 
-export interface CloudWeatherState {
+interface CloudWeatherState {
   timeOfDay?: "day" | "sunset" | "night";
   condition?: "clear" | "rain";
 }

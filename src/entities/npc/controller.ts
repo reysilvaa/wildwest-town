@@ -10,7 +10,7 @@ import { triggerBuildingDoor, type InteractiveBuilding } from "@/environment/wor
 import { applyLanternArmPose } from "@/entities/npc/lantern.js";
 import { IS_MOBILE } from "@/ui/mobile.js";
 
-export type NPCState = "IDLE" | "WALK" | "GREET" | "ACTIVITY" | "ENTERING" | "INDOORS" | "EXITING" | "LEAVING" | "DEPARTED";
+export type NPCState = "IDLE" | "WALK" | "GREET" | "ACTIVITY" | "ENTERING" | "INDOORS" | "EXITING" | "LEAVING" | "DEAD" | "DEPARTED";
 
 const TOWN_GATES: readonly [number, number][] = [
   [10.0, 72.0],
@@ -795,6 +795,7 @@ export class NPC implements NPCController {
     this.standoffPose = "none";
     this.crowdWorld.removeAgent(this.id);
     this.isFallen = true;
+    this.state = "DEAD";
     this.knockdownTimer = duration;
     this.pauseTimer = Math.max(this.pauseTimer, duration);
     if (this.model) {
