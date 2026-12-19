@@ -80,8 +80,11 @@ export function initTownLighting(
         float distT = clamp(1.0 - vUv.y, 0.0, 1.0);
         float startSoft = smoothstep(0.0, 0.14, distT);
         float lenFade = pow(smoothstep(0.92, 0.0, distT), 2.8) * startSoft;
-        float sideSoft = pow(sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265), 2.6);
-        float fresnel = pow(abs(dot(normalize(vNormalV), normalize(vViewDir))), 2.5);
+        float sideSoft = pow(max(0.0, sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265)), 2.6);
+        float nLen = length(vNormalV);
+        float vLen = length(vViewDir);
+        float ndotv = (nLen > 0.0001 && vLen > 0.0001) ? abs(dot(vNormalV / nLen, vViewDir / vLen)) : 0.0;
+        float fresnel = pow(max(ndotv, 0.0001), 2.5);
         float alpha = lenFade * fresnel * sideSoft * uIntensity * 0.14;
         if (alpha < 0.002) discard;
         vec3 col = mix(vec3(0.94, 0.52, 0.16), vec3(0.62, 0.20, 0.04), distT);
@@ -128,7 +131,6 @@ export function initTownLighting(
 
   let lastFactor = -1;
   let flickerPhase = 0;
-  let lodTimer = 0;
 
   function registerWindowMaterial(mat: THREE.MeshStandardMaterial): void {
     if (windowMaterials.includes(mat)) return;
@@ -152,23 +154,20 @@ export function initTownLighting(
 
   function update(dt: number): void {
     flickerPhase += dt;
-    lodTimer += dt;
   }
 
   function setLightingIntensity(factor: number): void {
     const clamped = Math.max(0, Math.min(1, factor));
     const active = clamped > 0.01;
     if (!active && lastFactor <= 0.01 && lastFactor >= 0) return;
-    if (active && Math.abs(clamped - lastFactor) < 0.004 && lodTimer < 0.12) return;
-    lodTimer = 0;
     lastFactor = clamped;
 
     const pulse = active
-      ? 1.0 + Math.sin(flickerPhase * 6.3) * 0.045 + Math.sin(flickerPhase * 13.7) * 0.025
+      ? 1.0 + Math.sin(flickerPhase * 6.3) * 0.02 + Math.sin(flickerPhase * 13.7) * 0.01
       : 0;
 
     for (let i = 0; i < windowMaterials.length; i++) {
-      windowMaterials[i]!.emissiveIntensity = clamped * 2.4 * pulse;
+      windowMaterials[i]!.emissiveIntensity = clamped * 2.4;
     }
 
     const camPos = camera.position;
