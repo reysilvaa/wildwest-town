@@ -19,6 +19,7 @@ import { initConversationManager } from "@/entities/npc/conversation.js";
 import { initTumbleweeds } from "@/entities/tumbleweed.js";
 import { initHawks } from "@/entities/hawk.js";
 import { initHorses } from "@/entities/horse/horse.js";
+import { initStagecoach } from "@/entities/stagecoach.js";
 import { initBubbleChat } from "@/ui/bubble-chat.js";
 import { requestAIDialogue } from "@/services/ai-dialogue.js";
 import { initBuildingPanels } from "@/ui/building-panel.js";
@@ -78,6 +79,17 @@ const horses = initHorses(scene, {
   camera,
   onHoovesUpdate: (dist, speed) => audio.updateHooves(dist, speed),
 });
+const stagecoach = initStagecoach(scene, {
+  onDust: particles.spawnHoofDust,
+  onArrive: (pos) => {
+    audio.playChurchBell();
+    const departed = npcs.find((n) => n.getState() === "DEPARTED");
+    if (departed) {
+      departed.arriveFromGate();
+      departed.teleport(pos.x + 2.2, pos.y, pos.z);
+    }
+  },
+});
 
 const weather = initWeather(scene, sunLight, hemiLight, {
   camera,
@@ -120,6 +132,10 @@ const npcControl = initNPCControl({
   npcs,
   getExtraNPCs: horses.getRiders,
   getHorsePositions: horses.getPositions,
+  getDynamicBoxes: () => {
+    const b = stagecoach.getColliderBox();
+    return b ? [b] : [];
+  },
   onToggleMount: horses.togglePlayerMount,
   getMountedHorsePose: horses.getPlayerHorsePose,
   onGunshot: (pos) => {
@@ -273,6 +289,7 @@ function animate() {
     if (departed) departed.arriveFromGate();
   }
   horses.update(dt, npcs);
+  stagecoach.update(dt);
   const nightLevel = wState.timeOfDay === "night" ? 1 : wState.timeOfDay === "sunset" ? 0.55 : 0;
   updateNPCLanterns(scene, npcs, camera, wState.timeOfDay === "night" ? 1 : wState.timeOfDay === "sunset" ? 0.4 : 0);
   conversations.update(dt, wState.timeOfDay === "day" && wState.condition === "clear");

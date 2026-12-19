@@ -22,6 +22,7 @@
     "crates": "/models/props/crates.glb",
     "fence": "/models/props/fence.glb",
     "hitching_post": "/models/props/hitching_post.glb",
+    "stagecoach": "/models/props/stagecoach.glb",
     "telegraph_pole": "/models/props/telegraph_pole.glb"
   },
   "animals": {
@@ -35,9 +36,11 @@
   "animations": {
     "npc": {
       "dead_001": "/models/animations/npc/dead_001.glb",
+      "dismount_001": "/models/animations/npc/dismount_001.glb",
       "idle_001": "/models/animations/npc/idle_001.glb",
       "idle_002": "/models/animations/npc/idle_002.glb",
       "idle_003": "/models/animations/npc/idle_003.glb",
+      "mount_001": "/models/animations/npc/mount_001.glb",
       "ride_001": "/models/animations/npc/ride_001.glb",
       "walk_001": "/models/animations/npc/walk_001.glb",
       "walk_002": "/models/animations/npc/walk_002.glb",

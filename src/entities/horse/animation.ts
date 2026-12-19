@@ -200,50 +200,27 @@ export function poseRider(
 }
 
 /**
- * Procedural 2-phase horse mount/dismount animation matching classic leg-swing-over-rump biomechanics:
- * p = 0 (seated in saddle) -> p = 0.55 (lean forward over neck, right leg swings high over rump) -> p = 1 (landed on ground).
+ * Clean horse mount/dismount transition: slides rider smoothly between saddle and ground
+ * while blending out the seated leg/arm pose into the natural standing Idle clip.
  */
 export function poseRiderMountDismount(
-  horseRoot: THREE.Object3D,
+  _horseRoot: THREE.Object3D,
   riderRoot: THREE.Object3D,
   rb: RiderBones,
   p: number
 ): void {
-  const swing = smoothstep(p / 0.55);
-  const slide = smoothstep((p - 0.50) / 0.50);
-  const leanPeak = Math.sin(smoothstep(p / 0.85) * Math.PI);
+  const slide = smoothstep(p);
+  const hop = Math.sin(slide * Math.PI) * 0.14;
 
-  const x = 0.18 * swing + 0.74 * slide;
-  const y = 0.42 * (1 - slide) + 0.14 * Math.sin(swing * Math.PI) * (1 - slide);
-  const z = 0.04 + 0.08 * swing - 0.02 * slide;
-  riderRoot.position.set(x, y, z);
-  riderRoot.rotation.set(0, -Math.PI * 0.4 * slide, 0);
+  // Slide smoothly from saddle (0, 0.42, 0.04) to standing cleanly beside horse (0.95, 0, 0.04)
+  riderRoot.position.set(0.95 * slide, 0.42 * (1 - slide) + hop, 0.04);
+  riderRoot.rotation.set(0, 0, 0);
 
-  if (rb.spine) {
-    rb.spine.rotation.x += 0.92 * leanPeak;
-    rb.spine.rotation.z -= 0.18 * leanPeak;
+  // Only keep subtle seated leg blend in the first half; let Idle animation take over cleanly on landing
+  if (slide < 0.55) {
+    const w = 1 - slide / 0.55;
+    if (rb.spine) rb.spine.rotation.x += 0.12 * w;
+    aimBoneLocal(riderRoot, rb.lUpLeg, rb.lLeg, 0.42 * w, -0.58 * w - (1 - w), 0.55 * w);
+    aimBoneLocal(riderRoot, rb.rUpLeg, rb.rLeg, -0.42 * w, -0.58 * w - (1 - w), 0.55 * w);
   }
-
-  const legArc = Math.sin(swing * Math.PI);
-  const rUpX = -0.46 * (1 - swing) + 0.38 * swing * (1 - slide) + 0.05 * slide;
-  const rUpY = -0.58 * (1 - legArc) + 0.42 * legArc - 0.40 * slide;
-  const rUpZ = 0.67 * (1 - swing) - 0.92 * legArc * (1 - slide) + 0.08 * slide;
-  const rLowX = 0.14 * (1 - swing) + 0.18 * legArc;
-  const rLowY = -0.97 * (1 - legArc) + 0.25 * legArc - 0.95 * slide;
-  const rLowZ = -0.18 * (1 - legArc) - 0.85 * legArc * (1 - slide);
-
-  const lUpX = 0.46 * (1 - slide) - 0.05 * slide;
-  const lUpY = -0.58 * (1 - slide) - 0.98 * slide;
-  const lUpZ = 0.67 * (1 - slide) + 0.08 * slide;
-
-  aimBoneLocal(horseRoot, rb.lUpLeg, rb.lLeg, lUpX, lUpY, lUpZ);
-  aimBoneLocal(horseRoot, rb.lLeg, rb.lFoot, -0.08 * (1 - slide), -0.99, -0.12 * (1 - slide));
-  aimBoneLocal(horseRoot, rb.rUpLeg, rb.rLeg, rUpX, rUpY, rUpZ);
-  aimBoneLocal(horseRoot, rb.rLeg, rb.rFoot, rLowX, rLowY, rLowZ);
-
-  const grip = 1 - slide;
-  aimBoneLocal(horseRoot, rb.lArm, rb.lForeArm, 0.18 * grip + 0.12 * slide, -0.75 - 0.20 * slide, 0.62 * grip);
-  aimBoneLocal(horseRoot, rb.lForeArm, rb.lHand, -0.18 * grip, -0.45 - 0.50 * slide, 0.85 * grip);
-  aimBoneLocal(horseRoot, rb.rArm, rb.rForeArm, -0.18 * grip - 0.12 * slide, -0.75 - 0.20 * slide, 0.62 * grip);
-  aimBoneLocal(horseRoot, rb.rForeArm, rb.rHand, 0.18 * grip, -0.45 - 0.50 * slide, 0.85 * grip);
 }

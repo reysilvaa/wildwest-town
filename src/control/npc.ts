@@ -12,6 +12,7 @@ export interface NPCControlOptions {
   npcs: readonly NPCController[];
   getExtraNPCs?: () => readonly NPCController[];
   getHorsePositions?: () => readonly THREE.Vector3[];
+  getDynamicBoxes?: () => readonly THREE.Box3[];
   onToggleMount?: (pos: THREE.Vector3, riderModel?: NPCModel) => boolean;
   getMountedHorsePose?: () => { position: THREE.Vector3; rotationY: number; speed: number } | null;
   onGunshot: (hitPos?: { x: number; y: number; z: number }) => void;
@@ -138,6 +139,13 @@ export class NPCControl {
       for (let i = 0; i < horses.length; i++) {
         const hp = horses[i]!;
         if (Math.hypot(x - hp.x, z - hp.z) < 1.15) return true;
+      }
+    }
+    const dynBoxes = this.opts.getDynamicBoxes?.();
+    if (dynBoxes) {
+      for (let i = 0; i < dynBoxes.length; i++) {
+        const b = dynBoxes[i]!;
+        if (x + 0.45 > b.min.x && x - 0.45 < b.max.x && z + 0.45 > b.min.z && z - 0.45 < b.max.z) return true;
       }
     }
     return false;
