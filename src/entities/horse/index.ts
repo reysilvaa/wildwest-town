@@ -10,12 +10,15 @@ import { QUALITY } from "@/core/quality.js";
 import { createReinStrip, updateReinStrip, type ReinStrip } from "@/entities/horse/reins.js";
 import {
   applyHorseGallop,
+  cacheHorseBones,
+  cacheRiderBones,
   OVERLAY_BONE_NAMES,
   poseRider,
   poseRiderMountDismount,
   smoothstep,
   updateHorseOverlay,
   type HorseAnimState,
+  type RiderBones,
 } from "@/entities/horse/animation.js";
 
 const HORSE_DATA_URL = "/models/horse_data.json";
@@ -40,6 +43,7 @@ interface HorseInstance extends HorseAnimState {
   mixer: THREE.AnimationMixer;
   saddleBone?: THREE.Object3D;
   riderRoot?: THREE.Group;
+  riderBones?: RiderBones;
   riderMixer?: THREE.AnimationMixer;
   riderRideAction?: THREE.AnimationAction;
   riderIdleAction?: THREE.AnimationAction;
@@ -234,6 +238,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
           overlayCooldown: 0.6 + Math.random() * 2.4,
           saddleBone,
           riderRoot: rider?.root,
+          riderBones: rider ? cacheRiderBones(rider.root) : undefined,
           riderMixer: rider?.mixer,
           riderRideAction: rider?.rideAction,
           riderIdleAction: rider?.idleAction,
@@ -246,6 +251,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
           walkAction,
           baseYOffset: yOffset,
           model,
+          bones: cacheHorseBones(model),
           patrol: cfg.patrol,
           speed,
           curSpeed: 0,
@@ -295,7 +301,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
 
     for (let i = 0; i < horses.length; i++) {
       const h = horses[i]!;
-      const isWalking = Boolean(h.patrol?.length && h.pauseTimer <= 0);
+      const isWalking = Boolean(h.patrol?.length && h.pauseTimer <= 0 && h.mountState === "mounted");
       const gallop = isWalking ? smoothstep((h.curSpeed - 2.0) / 1.8) : 0;
       h.phase += dt * (isWalking ? 5.2 + gallop * 2.3 : 1.8);
       h.mixer.timeScale = isWalking ? Math.max(0.45, Math.min(1.4, h.curSpeed / 1.65)) : 1.0;
@@ -324,10 +330,10 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         h.riderMixer.timeScale = h.mountState !== "mounted" ? 1.0 : isWalking ? 1.15 + gallop * 0.65 : 0.45;
         h.riderMixer.update(dt);
       }
-      if (h.riderRoot && mountProgress >= 0) {
-        poseRiderMountDismount(h.root, h.riderRoot, mountProgress);
-      } else if (h.riderRoot && h.mountState === "mounted") {
-        poseRider(h.root, h.riderRoot, h.phase, isWalking, gallop);
+      if (h.riderRoot && h.riderBones && mountProgress >= 0) {
+        poseRiderMountDismount(h.root, h.riderRoot, h.riderBones, mountProgress);
+      } else if (h.riderRoot && h.riderBones && h.mountState === "mounted") {
+        poseRider(h.root, h.riderBones, h.phase, isWalking, gallop);
       }
       if (h.reins) {
         for (let r = 0; r < h.reins.length; r++) updateReinStrip(h.root, h.reins[r]!);
@@ -366,16 +372,17 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
       const horseAgent = crowd.getAgent(h.root.name);
       if (h.pauseTimer > 0) {
         crowd.stopAgent(h.root.name);
+        if (h.mountState === "mounting") continue;
         h.pauseTimer -= dt;
         if (h.pauseTimer <= 0) {
           if (h.mountState === "dismounted" && h.riderRoot) {
             h.mountState = "mounting";
             h.mountT = 0;
+            h.pauseTimer = 0.01; // Hold until mounting finishes, then resume walk & setTarget cleanly
             h.riderIdleAction?.fadeOut(0.4);
             h.riderRideAction?.reset().fadeIn(0.4).play();
             continue;
           }
-          if (h.mountState === "mounting") continue;
           const nextWp = h.patrol[h.waypointIdx]!;
           crowd.setTarget(h.root.name, new THREE.Vector3(nextWp[0], 0, nextWp[1]));
           h.idleAction?.fadeOut(0.35);
@@ -439,7 +446,13 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
           const maxTurn = 2.6 * dt;
-          h.root.rotation.y += Math.max(-maxTurn, Math.min(maxTurn, diff * 4.5 * dt));
+          const turnDelta = Math.max(-maxTurn, Math.min(maxTurn, diff * 4.5 * dt));
+          h.root.rotation.y += turnDelta;
+          // Natural body bank/lean into turns proportional to speed & turn rate
+          const targetLean = Math.max(-0.14, Math.min(0.14, -diff * (spd / 4.0) * 0.22));
+          h.model.rotation.z += (targetLean - h.model.rotation.z) * Math.min(1, 6 * dt);
+        } else {
+          h.model.rotation.z *= Math.max(0, 1 - 6 * dt);
         }
       }
     }

@@ -134,7 +134,7 @@ export function initScene(options: SceneOptions = {}): SceneContext {
     renderer.toneMapping = THREE.NoToneMapping;
     composer = new EffectComposer(renderer, {
       frameBufferType: THREE.HalfFloatType,
-      multisampling: QUALITY.tier === "high" ? 4 : 0,
+      multisampling: 0,
     });
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new BloomEffect({

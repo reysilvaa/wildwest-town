@@ -340,19 +340,29 @@ export class NPC implements NPCController {
       return;
     }
 
-    // Distance-based skeletal animation LOD (tighter on mobile to save skinning CPU)
-    const camDistSq = this.options.camera ? this.options.camera.position.distanceToSquared(this.currentPos) : 0;
-    const farSq = IS_MOBILE ? 1296 : 3025; // 36m mobile / 55m desktop
-    const midSq = IS_MOBILE ? 324 : 784;   // 18m mobile / 28m desktop
-    const animStep = camDistSq > farSq ? 0.1 : camDistSq > midSq ? 0.05 : 0;
-    if (animStep === 0) {
-      this.model.update(dt + this.animAccum);
-      this.animAccum = 0;
-    } else if ((this.animAccum += dt) >= animStep) {
-      this.model.update(this.animAccum);
-      this.animAccum = 0;
+    // Skip skeletal skinning when NPC is behind the camera (>4m away) + distance LOD
+    const cam = this.options.camera;
+    const camDistSq = cam ? cam.position.distanceToSquared(this.currentPos) : 0;
+    let behindCamera = false;
+    if (cam && camDistSq > 16) {
+      cam.getWorldDirection(this._tmpDir);
+      const toX = this.currentPos.x - cam.position.x;
+      const toZ = this.currentPos.z - cam.position.z;
+      behindCamera = this._tmpDir.x * toX + this._tmpDir.z * toZ < -2.0;
     }
-    applyLanternArmPose(this.model);
+    if (!behindCamera) {
+      const farSq = IS_MOBILE ? 1296 : 3025;
+      const midSq = IS_MOBILE ? 324 : 784;
+      const animStep = camDistSq > farSq ? 0.1 : camDistSq > midSq ? 0.05 : 0;
+      if (animStep === 0) {
+        this.model.update(dt + this.animAccum);
+        this.animAccum = 0;
+      } else if ((this.animAccum += dt) >= animStep) {
+        this.model.update(this.animAccum);
+        this.animAccum = 0;
+      }
+      applyLanternArmPose(this.model);
+    }
 
     if ((this.state === "ENTERING" || this.state === "EXITING") && this.targetBuilding) {
       this.stateTimer -= dt;
@@ -463,6 +473,7 @@ export class NPC implements NPCController {
         if (distToGoal < 1.15) {
           this.crowdWorld.stopAgent(this.id);
           if (this.targetBuilding) {
+            this.crowdWorld.removeAgent(this.id);
             triggerBuildingDoor(this.targetBuilding, 2.6);
             this.state = "ENTERING";
             this.stateTimer = 2.6;
@@ -480,6 +491,10 @@ export class NPC implements NPCController {
             this.targetRotation.setFromAxisAngle(this.yAxis, moveAngle);
             this.model.root.quaternion.slerp(this.targetRotation, Math.min(1, 7 * dt));
             this.fadeToAction("Walk", 0.2);
+            if (this.activeAction && this.currentActionName === "Walk") {
+              const baseSpeed = this.options.walkSpeed ?? 1.15;
+              this.activeAction.setEffectiveTimeScale(Math.max(0.45, Math.min(1.4, Math.sqrt(speedSq) / baseSpeed)));
+            }
           } else {
             this.fadeToAction("Idle", 0.25);
           }
