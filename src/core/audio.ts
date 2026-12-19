@@ -1,4 +1,4 @@
-import { Howl, Howler } from "howler";
+import { Howl } from "howler";
 
 export type TimeOfDay = "day" | "sunset" | "night";
 
@@ -8,6 +8,16 @@ export interface AudioOptions {
   nightBgmUrl?: string;
   rainAudioUrl?: string;
   thunderAudioUrl?: string;
+  hoovesAudioUrl?: string;
+  bellAudioUrl?: string;
+  eagleAudioUrl?: string;
+  snortAudioUrl?: string;
+  saloonAudioUrl?: string;
+  crowdAudioUrl?: string;
+  banjoAudioUrl?: string;
+  footstepsSandUrl?: string;
+  footstepsMudUrl?: string;
+  windmillAudioUrl?: string;
   volume?: number;
   rainVolume?: number;
   thunderVolume?: number;
@@ -21,12 +31,31 @@ export interface AudioSystem {
   setRain: (isRaining: boolean) => void;
   playThunder: (intensity?: number) => void;
   playChurchBell: () => void;
-  playHoofStep: (distanceToCamera: number) => void;
+  updateHooves: (closestDist: number, speed: number) => void;
+  updateSaloon: (closestDist: number) => void;
+  updateCrowd: (nearbyCount: number) => void;
+  updateFootsteps: (closestWalkingDist: number) => void;
+  updateWindmill: (closestDist: number) => void;
   toggleMute: () => boolean;
   isMuted: () => boolean;
 }
 
 const FADE_MS = 900;
+
+const SALOON_PLAYLIST: readonly string[] = [
+  "/bgm/playlist/01-Oh_Susanna.ogg",
+  "/bgm/playlist/02-Camptown_Races.ogg",
+  "/bgm/playlist/03-The_Wearing_of_the_Green.ogg",
+  "/bgm/playlist/04-Columbia_the_Gem_of_the_Ocean.ogg",
+  "/bgm/playlist/05-Dixie.ogg",
+  "/bgm/playlist/06-The_Bonnie_Blue_Flag.ogg",
+  "/bgm/playlist/07-Arkansas_Traveler.ogg",
+  "/bgm/playlist/08-The_Battle_Cry_of_Freedom.ogg",
+  "/bgm/playlist/09-Camptown_Races_for_Piano.ogg",
+  "/bgm/playlist/10-Grandfather_s_Clock.ogg",
+  "/bgm/playlist/11-Ring_Da_Banjo.ogg",
+  "/bgm/playlist/12-Cowboy_Song_Medley.ogg",
+];
 
 export function initAudio(options: AudioOptions = {}): AudioSystem {
   const {
@@ -35,7 +64,17 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
     nightBgmUrl = "/bgm/night.ogg",
     rainAudioUrl = "/bgm/weather/rain.ogg",
     thunderAudioUrl = "/bgm/weather/thunder.ogg",
-    volume = 0.45,
+    hoovesAudioUrl = "/bgm/sfx/horse-hooves.ogg",
+    bellAudioUrl = "/bgm/sfx/church-bell.ogg",
+    eagleAudioUrl = "/bgm/sfx/eagle-cry.ogg",
+    snortAudioUrl = "/bgm/sfx/horse-snort.ogg",
+    saloonAudioUrl = "/bgm/sfx/saloon-piano.ogg",
+    crowdAudioUrl = "/bgm/sfx/crowd-chatter.ogg",
+    banjoAudioUrl = "/bgm/sfx/banjo-ambient.ogg",
+    footstepsSandUrl = "/bgm/sfx/footsteps-sand.ogg",
+    footstepsMudUrl = "/bgm/sfx/footsteps-mud.ogg",
+    windmillAudioUrl = "/bgm/sfx/windmill-creak.ogg",
+    volume = 0.22,
     rainVolume = 0.55,
     thunderVolume = 0.75,
     initialTime = "day",
@@ -50,16 +89,51 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
     night: makeLoop(nightBgmUrl),
   };
   const rain = makeLoop(rainAudioUrl);
+  const hooves = makeLoop(hoovesAudioUrl);
+  const crowd = makeLoop(crowdAudioUrl);
+  const footstepsSand = makeLoop(footstepsSandUrl);
+  const footstepsMud = makeLoop(footstepsMudUrl);
+  const windmill = makeLoop(windmillAudioUrl);
+
+  // Lazy-streamed Saloon Radio shuffle (streams only 1 track at a time, 0 boot RAM overhead)
+  let saloonTrack: Howl | null = null;
+  let saloonTrackIdx = Math.floor(Math.random() * SALOON_PLAYLIST.length);
+  let saloonTargetVol = 0;
+
+  function loadSaloonTrack(idx: number): Howl {
+    saloonTrack?.unload();
+    const src = SALOON_PLAYLIST[idx % SALOON_PLAYLIST.length] ?? saloonAudioUrl;
+    const h = new Howl({
+      src: [src],
+      html5: true,
+      volume: saloonTargetVol,
+      onend: () => {
+        saloonTrackIdx = (saloonTrackIdx + 1 + Math.floor(Math.random() * (SALOON_PLAYLIST.length - 1))) % SALOON_PLAYLIST.length;
+        const next = loadSaloonTrack(saloonTrackIdx);
+        if (saloonTargetVol > 0.005) next.play();
+      },
+    });
+    saloonTrack = h;
+    return h;
+  }
   const thunder = new Howl({ src: [thunderAudioUrl], volume: thunderVolume, preload: true });
+  const churchBell = new Howl({ src: [bellAudioUrl], volume: 0.55, preload: true });
+  const eagleCry = new Howl({ src: [eagleAudioUrl], volume: 0.28, preload: true });
+  const horseSnort = new Howl({ src: [snortAudioUrl], volume: 0.35, preload: true });
+  const banjo = new Howl({ src: [banjoAudioUrl], volume: 0.36, preload: true });
 
   let currentTime: TimeOfDay = initialTime;
   let isRaining = false;
   let muted = false;
   let started = false;
+  let eagleTimer = 14 + Math.random() * 14;
+  let snortTimer = 12 + Math.random() * 16;
+  let banjoTimer = 10 + Math.random() * 14;
+  let nearestHorseDist = Infinity;
 
   function syncMix(): void {
-    if (!started || muted) return;
-    const baseBgm = isRaining ? volume * 0.55 : volume;
+    if (!started) return;
+    const baseBgm = muted ? 0 : isRaining ? volume * 0.55 : volume;
 
     (Object.keys(bgm) as TimeOfDay[]).forEach((t) => {
       const track = bgm[t];
@@ -112,15 +186,84 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
   }
 
   function playThunder(intensity = 1.0): void {
-    if (muted || !started) return;
+    if (!started) return;
     const id = thunder.play();
     thunder.volume(Math.max(0, Math.min(1, thunderVolume * intensity)), id);
   }
 
+  function playChurchBell(): void {
+    if (!started) return;
+    churchBell.play();
+  }
+
+  function updateHooves(closestDist: number, speed: number): void {
+    nearestHorseDist = closestDist;
+    if (!started || speed < 0.35 || closestDist > 45) {
+      if (hooves.playing()) hooves.pause();
+      return;
+    }
+    const atten = Math.max(0, 1 - closestDist / 45);
+    const vol = Math.min(0.65, 0.55 * atten * atten + 0.06 * atten);
+    const rate = Math.max(0.75, Math.min(1.45, speed / 2.2));
+    if (!hooves.playing()) hooves.play();
+    hooves.volume(vol);
+    hooves.rate(rate);
+  }
+
+  function updateSaloon(closestDist: number): void {
+    if (!started || closestDist > 26) {
+      saloonTargetVol = 0;
+      if (saloonTrack?.playing()) saloonTrack.pause();
+      return;
+    }
+    const atten = Math.max(0, 1 - closestDist / 26);
+    const timeBoost = currentTime === "night" ? 1.15 : currentTime === "sunset" ? 1.0 : 0.75;
+    saloonTargetVol = Math.min(0.45, 0.42 * atten * atten * timeBoost);
+    const track = saloonTrack ?? loadSaloonTrack(saloonTrackIdx);
+    if (!track.playing()) track.play();
+    track.volume(saloonTargetVol);
+  }
+
+  function updateCrowd(nearbyCount: number): void {
+    if (!started || nearbyCount < 1) {
+      if (crowd.playing()) crowd.pause();
+      return;
+    }
+    const factor = Math.min(1, nearbyCount / 5);
+    const vol = (0.18 + 0.37 * factor) * (isRaining ? 0.5 : 1.0);
+    if (!crowd.playing()) crowd.play();
+    crowd.volume(vol);
+  }
+
+  function updateFootsteps(closestWalkingDist: number): void {
+    const active = isRaining ? footstepsMud : footstepsSand;
+    const inactive = isRaining ? footstepsSand : footstepsMud;
+    if (inactive.playing()) inactive.pause();
+
+    if (!started || closestWalkingDist > 22) {
+      if (active.playing()) active.pause();
+      return;
+    }
+    const atten = Math.max(0, 1 - closestWalkingDist / 22);
+    const vol = (isRaining ? 0.36 : 0.30) * atten;
+    if (!active.playing()) active.play();
+    active.volume(vol);
+  }
+
+  function updateWindmill(closestDist: number): void {
+    if (!started || closestDist > 24) {
+      if (windmill.playing()) windmill.pause();
+      return;
+    }
+    const atten = Math.max(0, 1 - closestDist / 24);
+    const vol = 0.22 * atten;
+    if (!windmill.playing()) windmill.play();
+    windmill.volume(vol);
+  }
+
   function toggleMute(): boolean {
     muted = !muted;
-    Howler.mute(muted);
-    if (!muted) syncMix();
+    syncMix();
     return muted;
   }
 
@@ -128,54 +271,51 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
     return muted;
   }
 
-  let lastHoofMs = 0;
+  function update(dt: number): void {
+    if (!started) return;
 
-  // Procedural metallic church bell toll via Howler's shared Web Audio context (zero external assets)
-  function playChurchBell(): void {
-    if (muted || !started) return;
-    const ctx = Howler.ctx;
-    if (!ctx || ctx.state !== "running") return;
-    const now = ctx.currentTime;
-    const freqs = [293.66, 587.33, 880.0]; // D4 bell harmonics
-    for (let i = 0; i < freqs.length; i++) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = i === 0 ? "sine" : "triangle";
-      osc.frequency.setValueAtTime(freqs[i]!, now);
-      const peak = (0.09 / (i + 1)) * volume;
-      gain.gain.setValueAtTime(0.0001, now);
-      gain.gain.exponentialRampToValueAtTime(peak, now + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.8 - i * 0.6);
-      osc.connect(gain).connect(ctx.destination);
-      osc.start(now);
-      osc.stop(now + 2.9);
+    // Ambient desert eagle cry during day/sunset
+    if (currentTime !== "night" && !isRaining) {
+      eagleTimer -= dt;
+      if (eagleTimer <= 0) {
+        eagleTimer = 24 + Math.random() * 22;
+        eagleCry.play();
+      }
+    }
+
+    // Occasional horse snort when camera is within 32m of a horse
+    snortTimer -= dt;
+    if (snortTimer <= 0) {
+      snortTimer = 18 + Math.random() * 20;
+      if (nearestHorseDist < 32) {
+        const id = horseSnort.play();
+        horseSnort.volume(0.38 * Math.max(0.15, 1 - nearestHorseDist / 32), id);
+      }
+    }
+
+    // Occasional Wild West banjo riff during calm day/sunset (when not right next to saloon radio)
+    if (currentTime !== "night" && !isRaining && !saloonTrack?.playing()) {
+      banjoTimer -= dt;
+      if (banjoTimer <= 0) {
+        banjoTimer = 26 + Math.random() * 22;
+        banjo.play();
+      }
     }
   }
 
-  // Distance-attenuated desert hoofbeat thud via Howler's shared AudioContext
-  function playHoofStep(distanceToCamera: number): void {
-    if (muted || !started || distanceToCamera > 26) return;
-    const nowMs = performance.now();
-    if (nowMs - lastHoofMs < 240) return;
-    lastHoofMs = nowMs;
-    const ctx = Howler.ctx;
-    if (!ctx || ctx.state !== "running") return;
-    const atten = Math.max(0, 1 - distanceToCamera / 26);
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = "triangle";
-    osc.frequency.setValueAtTime(115 + Math.random() * 25, now);
-    osc.frequency.exponentialRampToValueAtTime(48, now + 0.055);
-    gain.gain.setValueAtTime(0.08 * atten * atten * volume, now);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
-    osc.connect(gain).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.07);
-  }
-
-  // Howler handles fading internally via Web Audio gain ramps — no per-frame work needed
-  function update(_dt: number): void {}
-
-  return { update, setTimeOfDay, setDayTime, setRain, playThunder, playChurchBell, playHoofStep, toggleMute, isMuted };
+  return {
+    update,
+    setTimeOfDay,
+    setDayTime,
+    setRain,
+    playThunder,
+    playChurchBell,
+    updateHooves,
+    updateSaloon,
+    updateCrowd,
+    updateFootsteps,
+    updateWindmill,
+    toggleMute,
+    isMuted,
+  };
 }

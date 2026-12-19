@@ -107,7 +107,8 @@ async function attachRider(
 
 export interface HorseSystemOptions {
   onHoofDust?: (x: number, y: number, z: number, intensity: number) => void;
-  onHoofStep?: (x: number, z: number) => void;
+  camera?: THREE.Camera;
+  onHoovesUpdate?: (closestDist: number, speed: number) => void;
 }
 
 export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {}): HorseSystem {
@@ -344,6 +345,8 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
 
   function update(dt: number, npcs?: readonly NPCController[]): void {
     const crowd = CrowdWorld.getInstance();
+    let closestMovingDist = Infinity;
+    let closestMovingSpeed = 0;
 
     for (let i = 0; i < horses.length; i++) {
       const h = horses[i]!;
@@ -481,13 +484,20 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         } else {
           h.stuckTimer = 0;
         }
-        if (spd > 0.8) {
-          if (options.onHoofDust) {
-            const backX = h.root.position.x - Math.sin(h.root.rotation.y) * 0.7;
-            const backZ = h.root.position.z - Math.cos(h.root.rotation.y) * 0.7;
-            options.onHoofDust(backX, h.root.position.y, backZ, Math.min(2, spd / 1.8));
+        if (spd > 0.8 && options.onHoofDust) {
+          const backX = h.root.position.x - Math.sin(h.root.rotation.y) * 0.7;
+          const backZ = h.root.position.z - Math.cos(h.root.rotation.y) * 0.7;
+          options.onHoofDust(backX, h.root.position.y, backZ, Math.min(2, spd / 1.8));
+        }
+        if (options.camera && spd > 0.35) {
+          const camD = Math.hypot(
+            options.camera.position.x - h.root.position.x,
+            options.camera.position.z - h.root.position.z
+          );
+          if (camD < closestMovingDist) {
+            closestMovingDist = camD;
+            closestMovingSpeed = spd;
           }
-          options.onHoofStep?.(h.root.position.x, h.root.position.z);
         }
         if (spd > 0.12) {
           const targetAngle = Math.atan2(av.x, av.z);
@@ -505,6 +515,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         }
       }
     }
+    options.onHoovesUpdate?.(closestMovingDist, closestMovingSpeed);
   }
 
   return { update, getRiders: () => riders };

@@ -66,7 +66,8 @@ const tumbleweeds = initTumbleweeds(scene);
 const hawks = initHawks(scene);
 const horses = initHorses(scene, {
   onHoofDust: particles.spawnHoofDust,
-  onHoofStep: (hx, hz) => audio.playHoofStep(Math.hypot(camera.position.x - hx, camera.position.z - hz)),
+  camera,
+  onHoovesUpdate: (dist, speed) => audio.updateHooves(dist, speed),
 });
 
 const weather = initWeather(scene, sunLight, hemiLight, {
@@ -143,9 +144,52 @@ function animate() {
   world.update(dt);
   weather.update(dt);
   audio.update(dt);
+  let closestSaloon = Infinity;
+  const bldgs = world.getBuildings();
+  for (let i = 0; i < bldgs.length; i++) {
+    const b = bldgs[i]!;
+    if (/saloon/i.test(b.label)) {
+      const d = camera.position.distanceTo(b.entryPos);
+      if (d < closestSaloon) closestSaloon = d;
+    }
+  }
+  audio.updateSaloon(closestSaloon);
+
+  const windmills: readonly [number, number][] = [
+    [3.5, -23.0],
+    [40.5, 34.0],
+    [-27.5, 54.0],
+  ];
+  let closestWindmill = Infinity;
+  for (let i = 0; i < windmills.length; i++) {
+    const [wx, wz] = windmills[i]!;
+    const d = Math.hypot(camera.position.x - wx, camera.position.z - wz);
+    if (d < closestWindmill) closestWindmill = d;
+  }
+  audio.updateWindmill(closestWindmill);
+
   CrowdWorld.getInstance().update(dt);
   const npcEnv = { isRaining: wState.condition === "rain", isNight: wState.timeOfDay === "night" };
-  for (let i = 0; i < npcs.length; i++) npcs[i]?.update(dt, npcEnv);
+  let nearbyNPCs = 0;
+  let closestWalkingDist = Infinity;
+  for (let i = 0; i < npcs.length; i++) {
+    const n = npcs[i];
+    if (!n) continue;
+    n.update(dt, npcEnv);
+    if (n.model?.root.visible) {
+      const p = n.getPosition();
+      const dCamSq = camera.position.distanceToSquared(p);
+      const dTgtSq = controls.target.distanceToSquared(p);
+      const minSq = Math.min(dCamSq, dTgtSq);
+      if (minSq < 784) nearbyNPCs++;
+      if (n.getState() === "WALK" && minSq < 484) {
+        const d = Math.sqrt(minSq);
+        if (d < closestWalkingDist) closestWalkingDist = d;
+      }
+    }
+  }
+  audio.updateCrowd(nearbyNPCs);
+  audio.updateFootsteps(closestWalkingDist);
   horses.update(dt, npcs);
   updateNPCLanterns(
     scene,

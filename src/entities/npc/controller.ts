@@ -142,6 +142,7 @@ export class NPC implements NPCController {
   private animAccum = Math.random() * 0.05;
   private readonly lastProgressPos = new THREE.Vector3();
   private pauseTimer = 0;
+  private greetCooldown = 0;
   private faceTimer = 0;
   private forcedFaceTarget: THREE.Vector3 | null = null;
   private targetBuilding: InteractiveBuilding | null = null;
@@ -445,18 +446,20 @@ export class NPC implements NPCController {
       return;
     }
 
+    if (this.greetCooldown > 0) this.greetCooldown -= dt;
     const camera = this.options.camera;
-    const playerNearby = camera ? camera.position.distanceToSquared(this.currentPos) < 30.25 : false;
+    const playerNearby = camera ? camera.position.distanceToSquared(this.currentPos) < 20.25 : false;
 
     if (this.options.stationary) {
       if (playerNearby && camera) this.turnToward(camera.position, 5 * dt);
       return;
     }
 
-    if (playerNearby && this.state !== "GREET") {
+    if (playerNearby && this.greetCooldown <= 0 && this.state !== "GREET") {
       this.state = "GREET";
       this.fadeToAction("Wave", 0.3);
-      this.stateTimer = 4.5;
+      this.stateTimer = 2.8;
+      this.greetCooldown = 28 + Math.random() * 15;
     }
 
     if (this.state === "GREET") {
@@ -577,7 +580,7 @@ export class NPC implements NPCController {
     }
 
     const homeZone = this.options.homeZone;
-    const preferHome = homeZone !== undefined && Math.random() < 0.72;
+    const preferHome = homeZone !== undefined && Math.random() < 0.45;
     const candidates: number[] = [];
     for (let i = 0; i < this.activities.length; i++) {
       if (i === this.currentActivityIndex || occupiedIndices.has(i)) continue;
