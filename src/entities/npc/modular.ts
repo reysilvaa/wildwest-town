@@ -148,7 +148,12 @@ export async function assembleModularCharacter(
   }
 
   // Attach socket accessory (cached GLTF + optional Western color tint)
-  const attachSocketProp = async (url: string, boneName: string, tintColor?: number | THREE.Color) => {
+  const attachSocketProp = async (
+    url: string,
+    boneName: string,
+    tintColor?: number | THREE.Color,
+    tag?: "hat" | "holster"
+  ) => {
     if (!url || !skeleton) return;
     try {
       const propGltf = await loadGLTF(url);
@@ -174,9 +179,11 @@ export async function assembleModularCharacter(
         // SAFETY: Type assertion verified by Three.js isSkinnedMesh check
         if ((child as THREE.SkinnedMesh).isSkinnedMesh) {
           const sm = child as THREE.SkinnedMesh;
+          if (tag === "hat") sm.userData.isHat = true;
           sm.bind(skeleton!, sm.bindMatrix);
           (baseArmature || root).add(sm);
         } else if ((child as THREE.Mesh).isMesh) {
+          if (tag === "hat") child.userData.isHat = true;
           const targetBone = skeleton?.getBoneByName(boneName);
           if (targetBone) targetBone.add(child);
           else root.add(child);
@@ -188,10 +195,10 @@ export async function assembleModularCharacter(
   };
 
   if (config.accessoryUrl) {
-    await attachSocketProp(config.accessoryUrl, "Head_08", config.hatColor);
+    await attachSocketProp(config.accessoryUrl, "Head_08", config.hatColor, "hat");
   }
   if (config.holsterUrl) {
-    await attachSocketProp(config.holsterUrl, "Hips_01", config.holsterColor);
+    await attachSocketProp(config.holsterUrl, "Hips_01", config.holsterColor, "holster");
   }
 
   const lantern = await attachNPCLantern(root);

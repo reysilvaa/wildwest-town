@@ -17,10 +17,44 @@ import {
   Vector4 as QVector4,
 } from "three.quarks";
 import { QUALITY } from "@/core/quality.js";
+import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 
 export interface ParticleEffects {
   update: (dt: number, nightIntensity?: number) => void;
   spawnHoofDust: (x: number, y: number, z: number, intensity?: number) => void;
+  spawnBloodPool: (x: number, y: number, z: number) => void;
+}
+
+let sharedBloodTex: THREE.CanvasTexture | null = null;
+function getBloodPoolTexture(): THREE.CanvasTexture {
+  if (sharedBloodTex) return sharedBloodTex;
+  const c = document.createElement("canvas");
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext("2d")!;
+  // Organic irregular puddle silhouette
+  ctx.save();
+  ctx.translate(64, 64);
+  ctx.beginPath();
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const r = 44 + Math.sin(a * 3) * 7 + Math.cos(a * 5 + 1) * 5;
+    const x = Math.cos(a) * r;
+    const y = Math.sin(a) * r;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, 56);
+  grad.addColorStop(0, "rgba(75, 4, 6, 0.96)");
+  grad.addColorStop(0.65, "rgba(115, 10, 12, 0.88)");
+  grad.addColorStop(1, "rgba(95, 8, 10, 0)");
+  ctx.fillStyle = grad;
+  ctx.fill();
+  ctx.restore();
+  sharedBloodTex = new THREE.CanvasTexture(c);
+  sharedBloodTex.colorSpace = THREE.SRGBColorSpace;
+  return sharedBloodTex;
 }
 
 function createSoftParticleTexture(): THREE.CanvasTexture {
@@ -155,19 +189,29 @@ export function initParticleEffects(scene: THREE.Scene): ParticleEffects {
   scene.add(hoofDust.emitter);
   batchRenderer.addSystem(hoofDust);
 
-  // 4. Night campfire on the open edge of Main Street (logs + flickering PointLight + GPU fire/embers)
-  const campX = 14.8;
-  const campZ = 15.5;
+  // 4. Night campfire on open desert sand clearing (stone ring + crossed logs + flickering light + fire)
+  const campX = 12.2;
+  const campZ = 22.5;
+  const campY = getGroundHeightOnly(campX, campZ);
   const campGroup = new THREE.Group();
-  campGroup.position.set(campX, 0.05, campZ);
+  campGroup.position.set(campX, campY, campZ);
   const logMat = new THREE.MeshStandardMaterial({ color: 0x3b2414, roughness: 0.95 });
-  const logGeo = new THREE.CylinderGeometry(0.06, 0.07, 0.9, 5);
+  const logGeo = new THREE.CylinderGeometry(0.055, 0.065, 0.85, 5);
   for (let i = 0; i < 4; i++) {
     const log = new THREE.Mesh(logGeo, logMat);
-    log.rotation.z = Math.PI / 2 - 0.22;
-    log.rotation.y = (i / 4) * Math.PI * 2;
-    log.position.y = 0.08;
+    log.rotation.z = Math.PI / 2 - 0.28;
+    log.rotation.y = (i / 4) * Math.PI * 2 + 0.3;
+    log.position.y = 0.09;
     campGroup.add(log);
+  }
+  const stoneMat = new THREE.MeshStandardMaterial({ color: 0x574c44, roughness: 0.92 });
+  const stoneGeo = new THREE.DodecahedronGeometry(0.11, 0);
+  for (let i = 0; i < 7; i++) {
+    const ang = (i / 7) * Math.PI * 2;
+    const stone = new THREE.Mesh(stoneGeo, stoneMat);
+    stone.position.set(Math.cos(ang) * 0.44, 0.06, Math.sin(ang) * 0.44);
+    stone.scale.set(1.1, 0.75, 1.0);
+    campGroup.add(stone);
   }
   const campLight = new THREE.PointLight(0xff7b29, 0, 14, 1.8);
   campLight.position.set(0, 0.55, 0);
@@ -197,10 +241,34 @@ export function initParticleEffects(scene: THREE.Scene): ParticleEffects {
       new ColorOverLife(makeFadeGradient(1.0, 0.42, 0.08, 0.88)),
     ],
   });
-  campFire.emitter.position.set(campX, 0.18, campZ);
+  campFire.emitter.position.set(campX, campY + 0.16, campZ);
   campFire.emitter.rotation.x = -Math.PI / 2;
   scene.add(campFire.emitter);
   batchRenderer.addSystem(campFire);
+
+  const bloodPools: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; age: number; maxScale: number }> = [];
+  const bloodGeo = new THREE.PlaneGeometry(1.5, 1.5);
+  bloodGeo.rotateX(-Math.PI / 2);
+
+  function spawnBloodPool(x: number, y: number, z: number): void {
+    const mat = new THREE.MeshStandardMaterial({
+      map: getBloodPoolTexture(),
+      transparent: true,
+      opacity: 0.9,
+      roughness: 0.18,
+      metalness: 0.05,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    });
+    const mesh = new THREE.Mesh(bloodGeo, mat);
+    mesh.position.set(x, y + 0.03, z);
+    mesh.rotation.y = Math.random() * Math.PI * 2;
+    mesh.scale.setScalar(0.12);
+    mesh.receiveShadow = true;
+    scene.add(mesh);
+    bloodPools.push({ mesh, mat, age: 0, maxScale: 0.85 + Math.random() * 0.35 });
+  }
 
   let dustCooldown = 0;
   let fireTime = 0;
@@ -220,8 +288,26 @@ export function initParticleEffects(scene: THREE.Scene): ParticleEffects {
     campLight.intensity = fireOn
       ? nightIntensity * (2.6 + Math.sin(fireTime * 11) * 0.45 + Math.sin(fireTime * 19) * 0.25)
       : 0;
+
+    // Expand blood pools smoothly over 2.6s, linger, then fade out after 14s
+    for (let i = bloodPools.length - 1; i >= 0; i--) {
+      const bp = bloodPools[i]!;
+      bp.age += dt;
+      const grow = Math.min(1, bp.age / 2.6);
+      const ease = 1 - (1 - grow) * (1 - grow);
+      bp.mesh.scale.setScalar(0.12 + (bp.maxScale - 0.12) * ease);
+      if (bp.age > 45) {
+        bp.mat.opacity = Math.max(0, 0.9 * (1 - (bp.age - 45) / 5.0));
+        if (bp.age >= 50) {
+          scene.remove(bp.mesh);
+          bp.mat.dispose();
+          bloodPools.splice(i, 1);
+        }
+      }
+    }
+
     batchRenderer.update(dt);
   }
 
-  return { update, spawnHoofDust };
+  return { update, spawnHoofDust, spawnBloodPool };
 }

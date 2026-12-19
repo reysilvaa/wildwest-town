@@ -1,3 +1,5 @@
+import { isTypingTarget } from "@/control/keyboard.js";
+
 export interface AudioUIHandlers {
   onToggleMute: () => boolean;
   isMuted: () => boolean;
@@ -5,7 +7,7 @@ export interface AudioUIHandlers {
 
 export function initAudioUI(handlers: AudioUIHandlers): { update: () => void } {
   window.addEventListener("keydown", (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (isTypingTarget(e.target)) return;
     if (e.key.toLowerCase() === "m") {
       handlers.onToggleMute();
       update();

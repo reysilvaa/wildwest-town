@@ -1,5 +1,6 @@
 import { createElement, Lock, Settings, X, type IconNode } from "lucide";
 import type { TimeOfDay, WeatherCondition } from "@/environment/weather/sun-moon.js";
+import { isTypingTarget } from "@/control/keyboard.js";
 
 function renderLucideIcon(icon: IconNode, size = 12, cls = ""): string {
   const el = createElement(icon, { width: size, height: size, "stroke-width": 2.3 });
@@ -277,7 +278,7 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
   toggleBtn.addEventListener("click", () => toggleMenu());
 
   window.addEventListener("keydown", (e) => {
-    if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+    if (isTypingTarget(e.target)) return;
 
     if (e.key.toLowerCase() === "l" || e.key === "Tab") {
       e.preventDefault();

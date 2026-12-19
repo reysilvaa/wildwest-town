@@ -1,20 +1,14 @@
 import * as THREE from "three";
 import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
 import { QUALITY } from "@/core/quality.js";
+import { aimBoneLocal } from "@/core/rig.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import type { NPCModel } from "@/entities/npc/modular.js";
 
 let sharedGlowMaterial: THREE.SpriteMaterial | null = null;
 const lanternLightPool: THREE.PointLight[] = [];
 const lanternWorldPos = new THREE.Vector3();
-
-const _armPos = new THREE.Vector3();
-const _childPos = new THREE.Vector3();
-const _curDir = new THREE.Vector3();
-const _targetDir = new THREE.Vector3();
-const _deltaQ = new THREE.Quaternion();
 const _parentQ = new THREE.Quaternion();
-const _boneQ = new THREE.Quaternion();
 
 function getLanternGlowMaterial(): THREE.SpriteMaterial {
   if (sharedGlowMaterial) return sharedGlowMaterial;
@@ -74,30 +68,6 @@ export async function attachNPCLantern(root: THREE.Group): Promise<THREE.Group |
   }
 }
 
-function aimBoneInWorld(
-  root: THREE.Group,
-  bone: THREE.Object3D,
-  child: THREE.Object3D,
-  x: number,
-  y: number,
-  z: number
-): void {
-  bone.parent?.updateWorldMatrix(true, false);
-  bone.updateWorldMatrix(true, true);
-  bone.getWorldPosition(_armPos);
-  child.getWorldPosition(_childPos);
-  _curDir.subVectors(_childPos, _armPos);
-  if (_curDir.lengthSq() < 1e-6) return;
-  _curDir.normalize();
-
-  _targetDir.set(x, y, z).normalize().applyQuaternion(root.quaternion);
-  _deltaQ.setFromUnitVectors(_curDir, _targetDir);
-  bone.getWorldQuaternion(_boneQ);
-  bone.parent?.getWorldQuaternion(_parentQ);
-  _parentQ.invert();
-  bone.quaternion.copy(_parentQ).multiply(_deltaQ).multiply(_boneQ);
-}
-
 /**
  * Applies the raised-lantern arm pose after animation update and keeps the lantern vertical by gravity.
  */
@@ -110,8 +80,8 @@ export function applyLanternArmPose(model: NPCModel): void {
   const rightHand = root.getObjectByName("RightHand_043");
   if (!rightArm || !rightForeArm || !rightHand) return;
 
-  aimBoneInWorld(root, rightArm, rightForeArm, -0.78, -0.35, 0.52);
-  aimBoneInWorld(root, rightForeArm, rightHand, -0.08, 0.94, 0.33);
+  aimBoneLocal(root, rightArm, rightForeArm, -0.78, -0.35, 0.52);
+  aimBoneLocal(root, rightForeArm, rightHand, -0.08, 0.94, 0.33);
 
   rightHand.updateWorldMatrix(true, false);
   rightHand.getWorldQuaternion(_parentQ);

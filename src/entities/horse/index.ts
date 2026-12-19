@@ -303,6 +303,9 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
             pause: (dur) => {
               horseInst.pauseTimer = Math.max(horseInst.pauseTimer, dur);
             },
+            knockdown: () => {},
+            setStandoffPose: () => {},
+            arriveFromGate: () => {},
             isPaused: () => horseInst.pauseTimer > 0,
           });
         }

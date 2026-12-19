@@ -18,6 +18,7 @@ export interface AudioOptions {
   footstepsSandUrl?: string;
   footstepsMudUrl?: string;
   windmillAudioUrl?: string;
+  gunshotsAudioUrl?: string;
   volume?: number;
   rainVolume?: number;
   thunderVolume?: number;
@@ -31,6 +32,7 @@ export interface AudioSystem {
   setRain: (isRaining: boolean) => void;
   playThunder: (intensity?: number) => void;
   playChurchBell: () => void;
+  playGunshot: () => void;
   updateHooves: (closestDist: number, speed: number) => void;
   updateSaloon: (closestDist: number) => void;
   updateCrowd: (nearbyCount: number) => void;
@@ -123,6 +125,9 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
   const eagleCry = new Howl({ src: [eagleAudioUrl], volume: 0.28, preload: true });
   const horseSnort = new Howl({ src: [snortAudioUrl], volume: 0.35, preload: true });
   const banjo = new Howl({ src: [banjoAudioUrl], volume: 0.36, preload: true });
+  const gunshots = [1, 2, 3, 4, 5].map(
+    (n) => new Howl({ src: [`/bgm/sfx/gunshot-${n}.ogg`], volume: 0.5, preload: true })
+  );
 
   let currentTime: TimeOfDay = initialTime;
   let isRaining = false;
@@ -196,6 +201,13 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
   function playChurchBell(): void {
     if (!started) return;
     churchBell.play();
+  }
+
+  function playGunshot(): void {
+    if (!started) return;
+    const picked = gunshots[Math.floor(Math.random() * gunshots.length)]!;
+    const id = picked.play();
+    picked.rate(0.95 + Math.random() * 0.1, id);
   }
 
   function updateHooves(closestDist: number, speed: number): void {
@@ -328,6 +340,7 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
     setRain,
     playThunder,
     playChurchBell,
+    playGunshot,
     updateHooves,
     updateSaloon,
     updateCrowd,

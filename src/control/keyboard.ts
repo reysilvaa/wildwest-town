@@ -1,6 +1,6 @@
 export const activeKeys = new Set<string>();
 
-function isTypingTarget(el: EventTarget | null): boolean {
+export function isTypingTarget(el: EventTarget | null): boolean {
   return (
     el instanceof HTMLInputElement ||
     el instanceof HTMLTextAreaElement ||

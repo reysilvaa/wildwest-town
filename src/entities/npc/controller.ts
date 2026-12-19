@@ -3,12 +3,20 @@ import { assembleModularCharacter, getRandomHatUrl, getRandomModularConfig, type
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 import { CollisionWorld } from "@/core/collision.js";
 import { CrowdWorld } from "@/core/crowd.js";
+import { createNPCRagdoll, type NPCRagdoll } from "@/core/ragdoll.js";
+import { aimBoneLocal } from "@/core/rig.js";
 import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
 import { triggerBuildingDoor, type InteractiveBuilding } from "@/environment/world/town.js";
 import { applyLanternArmPose } from "@/entities/npc/lantern.js";
 import { IS_MOBILE } from "@/ui/mobile.js";
 
-export type NPCState = "IDLE" | "WALK" | "GREET" | "ACTIVITY" | "ENTERING" | "INDOORS" | "EXITING";
+export type NPCState = "IDLE" | "WALK" | "GREET" | "ACTIVITY" | "ENTERING" | "INDOORS" | "EXITING" | "LEAVING" | "DEPARTED";
+
+const TOWN_GATES: readonly [number, number][] = [
+  [10.0, 72.0],
+  [-34.0, 12.0],
+  [44.0, 22.0],
+];
 
 export type NPCZone = "center" | "south" | "west" | "east";
 
@@ -60,6 +68,9 @@ export interface NPCController {
   teleport: (x: number, y: number, z: number) => void;
   faceTarget: (targetPos: THREE.Vector3, duration?: number) => void;
   pause: (duration: number) => void;
+  knockdown: (duration?: number, impulseDir?: THREE.Vector3) => void;
+  setStandoffPose: (mode: "none" | "ready" | "draw") => void;
+  arriveFromGate: () => void;
   isPaused: () => boolean;
 }
 
@@ -140,6 +151,10 @@ export class NPC implements NPCController {
   private animAccum = Math.random() * 0.05;
   private readonly lastProgressPos = new THREE.Vector3();
   private pauseTimer = 0;
+  private knockdownTimer = 0;
+  private isFallen = false;
+  private activeRagdoll: NPCRagdoll | null = null;
+  private standoffPose: "none" | "ready" | "draw" = "none";
   private greetCooldown = 0;
   private faceTimer = 0;
   private forcedFaceTarget: THREE.Vector3 | null = null;
@@ -186,11 +201,11 @@ export class NPC implements NPCController {
       getTarget: () => (this.state === "WALK" ? this.currentDest : null),
       isActive: () => this.state !== "INDOORS" && this.state !== "ENTERING",
       params: {
-        radius: 0.34,
+        radius: 0.55,
         height: 1.75,
-        maxSpeed: this.options.walkSpeed ?? 1.15,
-        maxAcceleration: 6.0,
-        separationWeight: 1.1 + Math.random() * 0.9,
+        maxSpeed: this.options.walkSpeed ?? 1.65,
+        maxAcceleration: 8.0,
+        separationWeight: 4.5 + Math.random() * 1.5,
       },
     });
   }
@@ -301,7 +316,7 @@ export class NPC implements NPCController {
     nextAction.setEffectiveTimeScale(1);
     nextAction.setEffectiveWeight(1);
 
-    if (name === "Wave") {
+    if (name === "Wave" || name === "Dead") {
       nextAction.setLoop(THREE.LoopOnce, 1);
       nextAction.clampWhenFinished = true;
     } else {
@@ -320,13 +335,13 @@ export class NPC implements NPCController {
   private lastEnv: NPCEnvContext = {};
 
   public update(dt: number, env?: NPCEnvContext): void {
-    if (!this.model) return;
+    if (!this.model || this.state === "DEPARTED") return;
     const wasRaining = Boolean(this.lastEnv.isRaining);
     if (env) this.lastEnv = env;
     const isRaining = Boolean(this.lastEnv.isRaining);
 
     // Adjust crowd max speed when hurrying through rain
-    const baseWalk = this.options.walkSpeed ?? 1.15;
+    const baseWalk = this.options.walkSpeed ?? 1.65;
     this.crowdWorld.setMaxSpeed(this.id, isRaining ? baseWalk * 1.38 : baseWalk);
 
     // If rain just started while standing outside, hurry to find indoor shelter
@@ -358,6 +373,38 @@ export class NPC implements NPCController {
       return;
     }
 
+    if (this.isFallen) {
+      if (this.knockdownTimer > 0) this.knockdownTimer -= dt;
+      if (this.activeRagdoll) {
+        this.activeRagdoll.update(dt);
+      } else {
+        this.model.update(dt);
+      }
+      // Only despawn once settled AND out of player's sight (far >40m or behind camera)
+      if (this.knockdownTimer <= 0) {
+        const cam = this.options.camera;
+        let outOfView = true;
+        if (cam) {
+          const dSq = cam.position.distanceToSquared(this.currentPos);
+          if (dSq <= 1600) {
+            cam.getWorldDirection(this._tmpDir);
+            const dot =
+              this._tmpDir.x * (this.currentPos.x - cam.position.x) +
+              this._tmpDir.z * (this.currentPos.z - cam.position.z);
+            outOfView = dot < -2.0;
+          }
+        }
+        if (outOfView) {
+          this.activeRagdoll?.dispose();
+          this.activeRagdoll = null;
+          this.isFallen = false;
+          this.model.root.visible = false;
+          this.state = "DEPARTED";
+        }
+      }
+      return;
+    }
+
     // Skip skeletal skinning when NPC is behind the camera (>4m away) + distance LOD
     const cam = this.options.camera;
     const camDistSq = cam ? cam.position.distanceToSquared(this.currentPos) : 0;
@@ -371,15 +418,21 @@ export class NPC implements NPCController {
     if (!behindCamera) {
       const farSq = IS_MOBILE ? 1296 : 3025;
       const midSq = IS_MOBILE ? 324 : 784;
-      const animStep = camDistSq > farSq ? 0.1 : camDistSq > midSq ? 0.05 : 0;
+      const animStep = this.standoffPose !== "none" ? 0 : camDistSq > farSq ? 0.1 : camDistSq > midSq ? 0.05 : 0;
+      let animUpdated = false;
       if (animStep === 0) {
         this.model.update(dt + this.animAccum);
         this.animAccum = 0;
+        animUpdated = true;
       } else if ((this.animAccum += dt) >= animStep) {
         this.model.update(this.animAccum);
         this.animAccum = 0;
+        animUpdated = true;
       }
-      applyLanternArmPose(this.model);
+      if (animUpdated) {
+        applyLanternArmPose(this.model);
+        if (this.standoffPose !== "none") this.applyStandoffPose();
+      }
     }
 
     if ((this.state === "ENTERING" || this.state === "EXITING") && this.targetBuilding) {
@@ -388,7 +441,7 @@ export class NPC implements NPCController {
       const goal = this.state === "ENTERING" ? b.doorPos : b.entryPos;
       this._tmpDir.set(goal.x - this.currentPos.x, 0, goal.z - this.currentPos.z);
       const dist = this._tmpDir.length();
-      const speed = this.options.walkSpeed ?? 1.15;
+      const speed = this.options.walkSpeed ?? 1.65;
 
       if (dist > 0.05) {
         this._tmpDir.divideScalar(dist);
@@ -471,7 +524,7 @@ export class NPC implements NPCController {
       if (this.stateTimer <= 0) {
         this.advanceToNextActivity();
       }
-    } else if (this.state === "WALK") {
+    } else if (this.state === "WALK" || this.state === "LEAVING") {
       const crowdAgent = this.crowdWorld.getAgent(this.id);
       if (crowdAgent && this.currentDest) {
         const ap = crowdAgent.position();
@@ -480,8 +533,14 @@ export class NPC implements NPCController {
         this.currentPos.z = ap.z;
 
         const distToGoal = Math.hypot(this.currentDest.x - ap.x, this.currentDest.z - ap.z);
-        if (distToGoal < 1.15) {
+        if (distToGoal < (this.state === "LEAVING" ? 2.4 : 1.15)) {
           this.crowdWorld.stopAgent(this.id);
+          if (this.state === "LEAVING") {
+            this.crowdWorld.removeAgent(this.id);
+            this.model.root.visible = false;
+            this.state = "DEPARTED";
+            return;
+          }
           if (this.targetBuilding) {
             this.crowdWorld.removeAgent(this.id);
             triggerBuildingDoor(this.targetBuilding, 2.6);
@@ -493,7 +552,7 @@ export class NPC implements NPCController {
           this.state = "ACTIVITY";
           this.fadeToAction("Idle", 0.35);
           const curAct = this.activities[this.currentActivityIndex];
-          this.stateTimer = curAct ? curAct.duration : 6.0;
+          this.stateTimer = (curAct ? curAct.duration : 6.0) * 1.6;
         } else {
           const speedSq = av.x * av.x + av.z * av.z;
           if (speedSq > 0.06) {
@@ -502,8 +561,8 @@ export class NPC implements NPCController {
             this.model.root.quaternion.slerp(this.targetRotation, Math.min(1, 7 * dt));
             this.fadeToAction("Walk", 0.2);
             if (this.activeAction && this.currentActionName === "Walk") {
-              const baseSpeed = this.options.walkSpeed ?? 1.15;
-              this.activeAction.setEffectiveTimeScale(Math.max(0.45, Math.min(1.4, Math.sqrt(speedSq) / baseSpeed)));
+              const baseSpeed = this.options.walkSpeed ?? 1.65;
+              this.activeAction.setEffectiveTimeScale(Math.max(0.65, Math.min(1.65, Math.sqrt(speedSq) / (baseSpeed * 0.85))));
             }
           } else {
             this.fadeToAction("Idle", 0.2);
@@ -528,8 +587,22 @@ export class NPC implements NPCController {
   }
 
   private advanceToNextActivity(): void {
+    // Organic town migration: 12% chance to leave town via a frontier gate if >= 7 NPCs are currently in town
+    const others = this.otherNPCsRef();
+    const activeCount = others.filter((o) => o.getState() !== "DEPARTED").length;
+    if (activeCount >= 7 && Math.random() < 0.12) {
+      const gate = TOWN_GATES[Math.floor(Math.random() * TOWN_GATES.length)]!;
+      const gatePos = new THREE.Vector3(gate[0], 0, gate[1]);
+      const snapped = this.crowdWorld.setTarget(this.id, gatePos);
+      this.currentDest = snapped ?? gatePos;
+      this.targetBuilding = null;
+      this.state = "LEAVING";
+      this.fadeToAction("Walk", 0.3);
+      return;
+    }
+
     const buildings = this.options.getBuildings?.();
-    const indoorChance = this.lastEnv.isRaining ? 0.85 : this.lastEnv.isNight ? 0.68 : 0.38;
+    const indoorChance = this.lastEnv.isRaining ? 0.85 : this.lastEnv.isNight ? 0.68 : 0.22;
     if (buildings && buildings.length > 0 && Math.random() < indoorChance) {
       const available = buildings.filter((b) => b.occupants.length < 4);
       const nightFav = this.lastEnv.isNight
@@ -552,7 +625,6 @@ export class NPC implements NPCController {
     if (this.activities.length === 0) return;
 
     const occupiedIndices = new Set<number>();
-    const others = this.otherNPCsRef();
     for (let i = 0; i < others.length; i++) {
       const other = others[i]!;
       if (other.id === this.id) continue;
@@ -568,7 +640,7 @@ export class NPC implements NPCController {
     }
 
     const homeZone = this.options.homeZone;
-    const preferHome = homeZone !== undefined && Math.random() < 0.45;
+    const preferHome = homeZone !== undefined && Math.random() < 0.25;
     const candidates: number[] = [];
     for (let i = 0; i < this.activities.length; i++) {
       if (i === this.currentActivityIndex || occupiedIndices.has(i)) continue;
@@ -591,10 +663,10 @@ export class NPC implements NPCController {
     this.currentActivityIndex = nextIdx;
 
     const act = this.activities[nextIdx]!;
-    // Add organic lateral jitter (±1.6m) so NPCs spread across the street instead of marching single-file
+    // Wide organic jitter (±3.0m) so NPCs spread cleanly across the entire street/plaza
     const jittered = act.spot.clone();
-    jittered.x += (Math.random() - 0.5) * 3.2;
-    jittered.z += (Math.random() - 0.5) * 2.4;
+    jittered.x += (Math.random() - 0.5) * 6.0;
+    jittered.z += (Math.random() - 0.5) * 6.0;
     const snapped = this.crowdWorld.setTarget(this.id, jittered);
     this.currentDest = snapped ?? jittered;
     this.state = "WALK";
@@ -678,11 +750,74 @@ export class NPC implements NPCController {
     this.faceTimer = duration;
   }
 
+  private applyStandoffPose(): void {
+    if (!this.model) return;
+    const r = this.model.root;
+    const rArm = r.getObjectByName("RightArm_039") ?? undefined;
+    const rFore = r.getObjectByName("RightForeArm_040") ?? undefined;
+    const rHand = r.getObjectByName("RightHand_043") ?? undefined;
+    const lArm = r.getObjectByName("LeftArm_013") ?? undefined;
+    const lFore = r.getObjectByName("LeftForeArm_014") ?? undefined;
+
+    if (this.standoffPose === "ready") {
+      aimBoneLocal(r, rArm, rFore, -0.32, -0.88, -0.18);
+      aimBoneLocal(r, rFore, rHand, -0.12, -0.45, 0.88);
+      aimBoneLocal(r, lArm, lFore, 0.35, -0.92, 0.12);
+    } else if (this.standoffPose === "draw") {
+      aimBoneLocal(r, rArm, rFore, -0.05, 0.04, 1.0);
+      aimBoneLocal(r, rFore, rHand, -0.02, 0.02, 1.0);
+      aimBoneLocal(r, lArm, lFore, 0.38, -0.88, -0.15);
+    }
+  }
+
+  public setStandoffPose(mode: "none" | "ready" | "draw"): void {
+    this.standoffPose = mode;
+  }
+
+  public arriveFromGate(): void {
+    if (!this.model || this.state !== "DEPARTED") return;
+    const gate = TOWN_GATES[Math.floor(Math.random() * TOWN_GATES.length)]!;
+    const gy = getGroundHeightOnly(gate[0], gate[1]);
+    this.currentPos.set(gate[0], gy, gate[1]);
+    this.model.root.position.copy(this.currentPos);
+    this.model.root.rotation.x = 0;
+    this.model.root.visible = true;
+    this.state = "WALK";
+    this.registerInCrowd();
+    this.advanceToNextActivity();
+  }
+
   public pause(duration: number): void {
     this.pauseTimer = Math.max(this.pauseTimer, duration);
   }
 
+  public knockdown(duration = 6.5, impulseDir?: THREE.Vector3): void {
+    this.standoffPose = "none";
+    this.crowdWorld.removeAgent(this.id);
+    this.isFallen = true;
+    this.knockdownTimer = duration;
+    this.pauseTimer = Math.max(this.pauseTimer, duration);
+    if (this.model) {
+      this.activeRagdoll?.dispose();
+      this.activeRagdoll = null;
+      void createNPCRagdoll(this.model.root, impulseDir).then((rg) => {
+        if (this.isFallen && rg) {
+          this.activeRagdoll = rg;
+        } else {
+          rg?.dispose();
+        }
+      });
+    }
+  }
+
   public isPaused(): boolean {
-    return this.pauseTimer > 0 || this.state === "INDOORS" || this.state === "ENTERING" || this.state === "EXITING";
+    return (
+      this.isFallen ||
+      this.pauseTimer > 0 ||
+      this.state === "INDOORS" ||
+      this.state === "ENTERING" ||
+      this.state === "EXITING" ||
+      this.state === "DEPARTED"
+    );
   }
 }

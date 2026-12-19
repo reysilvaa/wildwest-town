@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
     "@recast-navigation/core": "^0.44.0",
     "@recast-navigation/three": "^0.44.0",
     "camera-controls": "^3.1.2",

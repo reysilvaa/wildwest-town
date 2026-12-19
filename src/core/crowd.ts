@@ -166,16 +166,16 @@ export class CrowdWorld {
 
     const p = reg.getPosition();
     const snapped = this.closestNavPoint(p.x, p.z) ?? { x: p.x, y: getGroundHeightOnly(p.x, p.z), z: p.z };
-    const radius = reg.params.radius ?? 0.34;
+    const radius = reg.params.radius ?? 0.55;
 
     const agent = this.crowd.addAgent(snapped, {
       radius,
       height: reg.params.height ?? 1.75,
-      maxAcceleration: reg.params.maxAcceleration ?? 6.0,
+      maxAcceleration: reg.params.maxAcceleration ?? 8.0,
       maxSpeed: reg.params.maxSpeed ?? 1.15,
       collisionQueryRange: radius * 12,
       pathOptimizationRange: radius * 24,
-      separationWeight: reg.params.separationWeight ?? 1.2,
+      separationWeight: reg.params.separationWeight ?? 5.0,
       updateFlags: DEFAULT_AGENT_FLAGS,
       obstacleAvoidanceType: 3,
       ...reg.params,

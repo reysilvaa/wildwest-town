@@ -34,6 +34,7 @@
   },
   "animations": {
     "npc": {
+      "dead_001": "/models/animations/npc/dead_001.glb",
       "idle_001": "/models/animations/npc/idle_001.glb",
       "idle_002": "/models/animations/npc/idle_002.glb",
       "idle_003": "/models/animations/npc/idle_003.glb",

@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { aimBoneLocal } from "@/core/rig.js";
 
 export const OVERLAY_BONE_NAMES = [
   "neck_01_014",
@@ -91,14 +92,6 @@ export interface HorseAnimState {
   overlayCooldown: number;
 }
 
-const _aPos = new THREE.Vector3();
-const _cPos = new THREE.Vector3();
-const _curDir = new THREE.Vector3();
-const _tgtDir = new THREE.Vector3();
-const _dQ = new THREE.Quaternion();
-const _pQ = new THREE.Quaternion();
-const _bQ = new THREE.Quaternion();
-
 export function smoothstep(t: number): number {
   const c = Math.max(0, Math.min(1, t));
   return c * c * (3 - 2 * c);
@@ -177,30 +170,6 @@ export function updateHorseOverlay(h: HorseAnimState, dt: number): void {
   }
 }
 
-function aimRiderBone(
-  root: THREE.Object3D,
-  bone: THREE.Object3D | undefined,
-  child: THREE.Object3D | undefined,
-  x: number,
-  y: number,
-  z: number
-): void {
-  if (!bone || !child) return;
-  bone.parent?.updateWorldMatrix(true, false);
-  bone.updateWorldMatrix(true, true);
-  bone.getWorldPosition(_aPos);
-  child.getWorldPosition(_cPos);
-  _curDir.subVectors(_cPos, _aPos);
-  if (_curDir.lengthSq() < 1e-6) return;
-  _curDir.normalize();
-  _tgtDir.set(x, y, z).normalize().applyQuaternion(root.quaternion);
-  _dQ.setFromUnitVectors(_curDir, _tgtDir);
-  bone.getWorldQuaternion(_bQ);
-  bone.parent?.getWorldQuaternion(_pQ);
-  _pQ.invert();
-  bone.quaternion.copy(_pQ).multiply(_dQ).multiply(_bQ);
-}
-
 export function poseRider(
   horseRoot: THREE.Object3D,
   rb: RiderBones,
@@ -219,15 +188,15 @@ export function poseRider(
     rb.spine.rotation.z += stride * 0.03;
   }
 
-  aimRiderBone(horseRoot, rb.lUpLeg, rb.lLeg, 0.46, -0.58, 0.67);
-  aimRiderBone(horseRoot, rb.rUpLeg, rb.rLeg, -0.46, -0.58, 0.67);
-  aimRiderBone(horseRoot, rb.lLeg, rb.lFoot, -0.14, -0.97, -0.18);
-  aimRiderBone(horseRoot, rb.rLeg, rb.rFoot, 0.14, -0.97, -0.18);
+  aimBoneLocal(horseRoot, rb.lUpLeg, rb.lLeg, 0.46, -0.58, 0.67);
+  aimBoneLocal(horseRoot, rb.rUpLeg, rb.rLeg, -0.46, -0.58, 0.67);
+  aimBoneLocal(horseRoot, rb.lLeg, rb.lFoot, -0.14, -0.97, -0.18);
+  aimBoneLocal(horseRoot, rb.rLeg, rb.rFoot, 0.14, -0.97, -0.18);
 
-  aimRiderBone(horseRoot, rb.lArm, rb.lForeArm, 0.22, -0.80, 0.56);
-  aimRiderBone(horseRoot, rb.lForeArm, rb.lHand, -0.14, handY, handZ);
-  aimRiderBone(horseRoot, rb.rArm, rb.rForeArm, -0.22, -0.80, 0.56);
-  aimRiderBone(horseRoot, rb.rForeArm, rb.rHand, 0.14, handY, handZ);
+  aimBoneLocal(horseRoot, rb.lArm, rb.lForeArm, 0.22, -0.80, 0.56);
+  aimBoneLocal(horseRoot, rb.lForeArm, rb.lHand, -0.14, handY, handZ);
+  aimBoneLocal(horseRoot, rb.rArm, rb.rForeArm, -0.22, -0.80, 0.56);
+  aimBoneLocal(horseRoot, rb.rForeArm, rb.rHand, 0.14, handY, handZ);
 }
 
 /**
@@ -267,14 +236,14 @@ export function poseRiderMountDismount(
   const lUpY = -0.58 * (1 - slide) - 0.98 * slide;
   const lUpZ = 0.67 * (1 - slide) + 0.08 * slide;
 
-  aimRiderBone(horseRoot, rb.lUpLeg, rb.lLeg, lUpX, lUpY, lUpZ);
-  aimRiderBone(horseRoot, rb.lLeg, rb.lFoot, -0.08 * (1 - slide), -0.99, -0.12 * (1 - slide));
-  aimRiderBone(horseRoot, rb.rUpLeg, rb.rLeg, rUpX, rUpY, rUpZ);
-  aimRiderBone(horseRoot, rb.rLeg, rb.rFoot, rLowX, rLowY, rLowZ);
+  aimBoneLocal(horseRoot, rb.lUpLeg, rb.lLeg, lUpX, lUpY, lUpZ);
+  aimBoneLocal(horseRoot, rb.lLeg, rb.lFoot, -0.08 * (1 - slide), -0.99, -0.12 * (1 - slide));
+  aimBoneLocal(horseRoot, rb.rUpLeg, rb.rLeg, rUpX, rUpY, rUpZ);
+  aimBoneLocal(horseRoot, rb.rLeg, rb.rFoot, rLowX, rLowY, rLowZ);
 
   const grip = 1 - slide;
-  aimRiderBone(horseRoot, rb.lArm, rb.lForeArm, 0.18 * grip + 0.12 * slide, -0.75 - 0.20 * slide, 0.62 * grip);
-  aimRiderBone(horseRoot, rb.lForeArm, rb.lHand, -0.18 * grip, -0.45 - 0.50 * slide, 0.85 * grip);
-  aimRiderBone(horseRoot, rb.rArm, rb.rForeArm, -0.18 * grip - 0.12 * slide, -0.75 - 0.20 * slide, 0.62 * grip);
-  aimRiderBone(horseRoot, rb.rForeArm, rb.rHand, 0.18 * grip, -0.45 - 0.50 * slide, 0.85 * grip);
+  aimBoneLocal(horseRoot, rb.lArm, rb.lForeArm, 0.18 * grip + 0.12 * slide, -0.75 - 0.20 * slide, 0.62 * grip);
+  aimBoneLocal(horseRoot, rb.lForeArm, rb.lHand, -0.18 * grip, -0.45 - 0.50 * slide, 0.85 * grip);
+  aimBoneLocal(horseRoot, rb.rArm, rb.rForeArm, -0.18 * grip - 0.12 * slide, -0.75 - 0.20 * slide, 0.62 * grip);
+  aimBoneLocal(horseRoot, rb.rForeArm, rb.rHand, 0.18 * grip, -0.45 - 0.50 * slide, 0.85 * grip);
 }
