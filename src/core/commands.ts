@@ -5,7 +5,7 @@ export interface AppCommands {
   togglePhotoMode?: () => void;
 }
 
-export class CommandRegistry {
+class CommandRegistry {
   private static instance: CommandRegistry | null = null;
   private readonly commands: AppCommands = {};
 

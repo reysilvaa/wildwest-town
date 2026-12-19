@@ -45,7 +45,7 @@ const CYCLE_DURATION = 360;
 const phaseForTime = (t: TimeOfDay) => (t === "day" ? 0.25 : t === "sunset" ? 0.48 : 0.75);
 const nextRainDelay = (c: WeatherCondition) => (c === "rain" ? 25 + Math.random() * 35 : 40 + Math.random() * 65);
 
-export class WeatherController extends BaseWorldSystem implements WeatherSystem {
+class WeatherController extends BaseWorldSystem implements WeatherSystem {
   private timeOfDay: TimeOfDay;
   private condition: WeatherCondition;
   private autoCycle: boolean;

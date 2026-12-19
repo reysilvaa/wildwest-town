@@ -41,5 +41,3 @@ export abstract class BaseUIOverlay {
     this.container.remove();
   }
 }
-
-export { BaseUIOverlay as BaseUI };

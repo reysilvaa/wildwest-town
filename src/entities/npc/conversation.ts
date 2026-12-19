@@ -18,7 +18,7 @@ interface ActiveDialogue {
   lineA: string;
 }
 
-export class ConversationSystem extends BaseWorldSystem implements ConversationManager {
+class ConversationSystem extends BaseWorldSystem implements ConversationManager {
   private activeDialogue: ActiveDialogue | null = null;
   private checkTimer = 3.0;
   private readonly pairCooldowns = new Map<string, number>();

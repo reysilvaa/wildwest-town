@@ -4,7 +4,7 @@ import type { InteractiveBuilding } from "@/environment/world/town.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import { SPATIAL_AUDIO_CONFIG } from "@/constants/game.js";
 
-export class SpatialAudioSystem {
+class SpatialAudioSystem {
   constructor(private readonly windmills: readonly [number, number][] = SPATIAL_AUDIO_CONFIG.WINDMILLS) {}
 
   /** Updates proximity-based spatial ambience (saloon, windmills, crowd chatter, footsteps). */

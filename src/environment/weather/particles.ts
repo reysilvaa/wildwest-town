@@ -73,7 +73,7 @@ interface HoofSprite {
   maxScale: number;
 }
 
-export class ParticleEffectsSystem extends BaseWorldSystem implements ParticleEffects {
+class ParticleEffectsSystem extends BaseWorldSystem implements ParticleEffects {
   private readonly batchRenderer = new BatchedRenderer();
   private readonly campFire: ParticleSystem;
   private readonly campLight: THREE.PointLight;

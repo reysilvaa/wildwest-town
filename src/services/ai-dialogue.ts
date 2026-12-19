@@ -70,7 +70,7 @@ const FALLBACK_CONVERSATIONS: Record<string, string[]> = {
   ],
 };
 
-export class AIDialogueService {
+class AIDialogueService {
   private static instance: AIDialogueService | null = null;
   private cachedModelsPromise: Promise<string[]> | null = null;
   private modelCursor = 0;
