@@ -33,8 +33,6 @@ export interface NPCOptions {
   camera?: THREE.Camera;
   walkSpeed?: number;
   dataUrl?: string;
-  walkAnimUrl?: string;
-  idleAnimUrl?: string;
   scale?: number;
   stationary?: boolean;
   facingAngle?: number;
@@ -177,24 +175,24 @@ export class NPC implements NPCController {
     this.currentActivityIndex = options.startActivityIndex ?? 0;
     this.collisionWorld = collisionWorld;
     this.otherNPCsRef = otherNPCsRef;
-
-    if (!options.stationary) {
-      this.crowdWorld.registerAgent({
-        id: this.id,
-        getPosition: () => this.currentPos,
-        getTarget: () => (this.state === "WALK" ? this.currentDest : null),
-        isActive: () => this.state !== "INDOORS" && this.state !== "ENTERING",
-        params: {
-          radius: 0.34,
-          height: 1.75,
-          maxSpeed: options.walkSpeed ?? 1.15,
-          maxAcceleration: 6.0,
-          separationWeight: 1.1 + Math.random() * 0.9,
-        },
-      });
-    }
-
+    if (!options.stationary) this.registerInCrowd();
     this.initActivitiesAndNodes();
+  }
+
+  private registerInCrowd(): void {
+    this.crowdWorld.registerAgent({
+      id: this.id,
+      getPosition: () => this.currentPos,
+      getTarget: () => (this.state === "WALK" ? this.currentDest : null),
+      isActive: () => this.state !== "INDOORS" && this.state !== "ENTERING",
+      params: {
+        radius: 0.34,
+        height: 1.75,
+        maxSpeed: this.options.walkSpeed ?? 1.15,
+        maxAcceleration: 6.0,
+        separationWeight: 1.1 + Math.random() * 0.9,
+      },
+    });
   }
 
   private async initActivitiesAndNodes(): Promise<void> {
@@ -417,17 +415,7 @@ export class NPC implements NPCController {
           this.stateTimer = 8.0 + Math.random() * 10.0;
         } else {
           this.targetBuilding = null;
-          this.crowdWorld.registerAgent({
-            id: this.id,
-            getPosition: () => this.currentPos,
-            params: {
-              radius: 0.34,
-              height: 1.75,
-              maxSpeed: this.options.walkSpeed ?? 1.15,
-              maxAcceleration: 6.0,
-              separationWeight: 1.2,
-            },
-          });
+          this.registerInCrowd();
           this.advanceToNextActivity();
         }
       }

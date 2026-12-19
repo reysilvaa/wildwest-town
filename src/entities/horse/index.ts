@@ -48,8 +48,7 @@ interface HorseInstance extends HorseAnimState {
   riderRideAction?: THREE.AnimationAction;
   riderIdleAction?: THREE.AnimationAction;
   canDismount?: boolean;
-  dismounted?: boolean;
-  mountState?: "mounted" | "dismounted" | "mounting" | "dismounting";
+  mountState: "mounted" | "dismounted" | "mounting" | "dismounting";
   mountT?: number;
   reins?: ReinStrip[];
   idleAction: THREE.AnimationAction | null;
@@ -257,7 +256,6 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
           riderRideAction: rider?.rideAction,
           riderIdleAction: rider?.idleAction,
           canDismount: cfg.dismount,
-          dismounted: false,
           mountState: "mounted",
           mountT: 0,
           reins,
@@ -367,9 +365,8 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         mountProgress = h.mountState === "dismounting" ? nextT : 1 - nextT;
         if (nextT >= 1) {
           h.mountState = h.mountState === "dismounting" ? "dismounted" : "mounted";
-          h.dismounted = h.mountState === "dismounted";
         }
-      } else if (h.riderRoot && h.saddleBone && !h.dismounted) {
+      } else if (h.riderRoot && h.saddleBone && h.mountState === "mounted") {
         h.saddleBone.getWorldPosition(_saddlePos);
         h.root.worldToLocal(_saddlePos);
         const bob = isWalking ? Math.sin(h.phase * 2) * (0.018 + gallop * 0.014) : Math.sin(h.phase * 0.5) * 0.006;

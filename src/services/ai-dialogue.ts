@@ -7,8 +7,8 @@
 const API_URL = import.meta.env.VITE_AI_API_URL || "https://api.rdhx.tech/v1/chat/completions";
 const MODELS_URL = API_URL.replace(/\/chat\/completions\/?$/, "/models");
 const API_KEY = import.meta.env.VITE_AI_API_KEY || "";
-const FALLBACK_MODEL = "deepseek-v4.1-flash";
-const REQUEST_TIMEOUT_MS = 3800;
+const FALLBACK_MODEL = "glm-5.3-flash";
+const REQUEST_TIMEOUT_MS = 18000;
 
 let cachedModelsPromise: Promise<string[]> | null = null;
 let modelCursor = 0;
@@ -121,6 +121,9 @@ export function getFallbackDialogue(request: DialogueRequest): string {
   const locLower = location.toLowerCase();
 
   if (previousLine) {
+    if (/howdy|hello|hi\b|halo|hai|hey\b|morning|pagi|malam/i.test(previousLine)) {
+      return "Howdy, stranger! Welcome to our frontier town.";
+    }
     if (locLower.includes("saloon")) return getRandomItem(FALLBACK_CONVERSATIONS["saloon_reply"]!);
     if (locLower.includes("sheriff")) return getRandomItem(FALLBACK_CONVERSATIONS["sheriff_reply"]!);
     if (locLower.includes("bank")) return getRandomItem(FALLBACK_CONVERSATIONS["bank_reply"]!);
@@ -142,7 +145,9 @@ export async function requestAIDialogue(request: DialogueRequest): Promise<strin
   const { speaker, listener, location = "Frontier Town", previousLine } = request;
 
   let prompt = "";
-  if (listener && previousLine) {
+  if (listener === "Stranger" && previousLine) {
+    prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885) near ${location}. A visitor just asked/said to you: "${previousLine}". Answer them directly in character in ONE short natural sentence (max 18 words), matching the visitor's language (Indonesian if they wrote Indonesian, English if English). Plain text only, no quotes or emojis.`;
+  } else if (listener && previousLine) {
     prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885). ${listener} just said to you: "${previousLine}". Reply in ONE short, natural sentence (max 10 words) in authentic frontier dialect. Do not use quotes, emojis, or stage directions.`;
   } else if (listener) {
     prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885). You meet ${listener} near the ${location}. Say ONE short opening line (max 10 words) in authentic frontier cowboy dialect. Do not use quotes, emojis, or stage directions.`;
@@ -165,7 +170,7 @@ export async function requestAIDialogue(request: DialogueRequest): Promise<strin
         content: prompt,
       },
     ],
-    max_tokens: 35,
+    max_tokens: listener === "Stranger" ? 90 : 35,
     temperature: 0.8,
   };
 
@@ -204,8 +209,12 @@ export async function requestAIDialogue(request: DialogueRequest): Promise<strin
     const content = data.choices?.[0]?.message?.content?.trim();
 
     if (content && content.length > 0) {
-      const cleaned = content.replace(/^["']|["']$/g, "").replace(/\n.*/g, "").trim();
-      return cleaned.slice(0, 100);
+      const cleaned = content
+        .replace(/\n\s*-\s*Free AI access[\s\S]*/i, "")
+        .replace(/^["']|["']$/g, "")
+        .replace(/\n[\s\S]*/g, "")
+        .trim();
+      if (cleaned.length > 0) return cleaned.slice(0, 160);
     }
 
     return getFallbackDialogue(request);

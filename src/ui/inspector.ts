@@ -14,13 +14,14 @@ export interface InspectorOptions {
   getExtraNPCs?: () => readonly NPCController[];
   getBuildings: () => readonly InteractiveBuilding[];
   onTalk?: (npc: NPCController) => void;
+  onAskNPC?: (npc: NPCController, message: string) => Promise<string> | void;
   getSaloonState?: () => { title: string; playing: boolean };
   onNextSaloonTrack?: () => void;
 }
 
 type Target = { kind: "npc"; npc: NPCController } | { kind: "building"; building: InteractiveBuilding } | null;
 
-export function initInspector({ scene, camera, controls, domElement, npcs, getExtraNPCs, getBuildings, onTalk, getSaloonState, onNextSaloonTrack }: InspectorOptions) {
+export function initInspector({ scene, camera, controls, domElement, npcs, getExtraNPCs, getBuildings, onTalk, onAskNPC, getSaloonState, onNextSaloonTrack }: InspectorOptions) {
   const getAllNPCs = (): readonly NPCController[] => (getExtraNPCs ? [...npcs, ...getExtraNPCs()] : npcs);
   const tip = document.body.appendChild(Object.assign(document.createElement("div"), { className: "insp-tip" }));
   const drawer = document.body.appendChild(Object.assign(document.createElement("aside"), { className: "insp-drawer" }));
@@ -189,22 +190,30 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
   };
 
   let following = false;
+  let lastReply = "";
+  let typingLock = false;
   function select(target: Target) {
     selected = target;
     following = false;
+    lastReply = "";
+    typingLock = false;
     renderDrawer(true);
   }
 
   const closeIcon = createElement(X, { width: 16, height: 16, "stroke-width": 2.5 }).outerHTML;
 
   function renderDrawer(force = false) {
+    if (!force && typingLock) return;
     setPreviewTarget(selected);
     if (!selected) { drawer.classList.remove("open"); lastSig = ""; return; }
     if (selected.kind === "npc") {
       const n = selected.npc, p = n.getPosition(), st = n.getState(), act = n.getCurrentActivity(), bldg = n.getCurrentBuilding();
-      const sig = `n:${n.id}:${st}:${act}:${bldg ?? ""}:${following ? 1 : 0}:${p.x.toFixed(0)},${p.z.toFixed(0)}`;
+      const sig = `n:${n.id}:${st}:${act}:${bldg ?? ""}:${following ? 1 : 0}:${lastReply}:${p.x.toFixed(0)},${p.z.toFixed(0)}`;
       if (!force && sig === lastSig) return;
       lastSig = sig;
+      const replyHtml = lastReply
+        ? `<div class="insp-reply" style="margin:6px 0 8px;padding:7px 9px;border-radius:7px;background:rgba(107,68,42,0.16);font-size:12px;font-style:italic;color:#2c1810">"${lastReply}"</div>`
+        : "";
       body.innerHTML =
         `<div class="insp-head"><img class="insp-av" src="${n.getPortraitUrl()}" alt="${n.name}"/><div>` +
         `<div class="insp-name">${n.name}</div><div class="insp-tags"><span class="insp-tag red">${st}</span><span class="insp-tag">${n.getZone()}</span></div></div>` +
@@ -212,6 +221,10 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
         `<div class="insp-grid"><span class="insp-k">Activity</span><span class="insp-v">${st === "INDOORS" && bldg ? `Inside ${bldg}` : act}</span>` +
         `<span class="insp-k">District</span><span class="insp-v">${n.getZone().toUpperCase()} TOWN</span>` +
         `<span class="insp-k">Position</span><span class="insp-v">${p.x.toFixed(1)}, ${p.z.toFixed(1)}</span></div>` +
+        replyHtml +
+        `<form class="insp-chat" style="display:flex;gap:6px;margin:8px 0">` +
+        `<input type="text" placeholder="Ask ${n.name}..." maxlength="90" style="flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid rgba(107,68,42,0.45);background:rgba(255,248,236,0.9);color:#2c1810;font-size:12px"/>` +
+        `<button class="insp-btn alt" type="submit" style="flex:0 0 auto;padding:6px 10px;font-size:11px">Ask</button></form>` +
         `<div class="insp-acts"><button class="insp-btn" data-act="follow">${following ? "Unfollow" : "Follow"}</button><button class="insp-btn alt" data-act="talk">Greet</button></div>`;
     } else {
       const b = selected.building;
@@ -242,6 +255,41 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
     }
     drawer.classList.add("open");
   }
+
+  body.addEventListener("focusin", (e) => {
+    if (e.target instanceof HTMLInputElement && selected?.kind === "npc") {
+      typingLock = true;
+      selected.npc.pause(15);
+      selected.npc.faceTarget(camera.position, 15);
+    }
+  });
+  body.addEventListener("focusout", (e) => {
+    if (e.target instanceof HTMLInputElement) {
+      // Keep lock if focus moved to the Ask submit button inside the same drawer
+      if (e.relatedTarget instanceof Node && body.contains(e.relatedTarget)) return;
+      typingLock = false;
+    }
+  });
+
+  body.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (selected?.kind !== "npc") return;
+    const npc = selected.npc;
+    const input = (e.target as HTMLFormElement).querySelector("input");
+    const msg = input?.value.trim();
+    if (!msg) return;
+    typingLock = false;
+    input!.value = "";
+    npc.faceTarget(camera.position, 8.0);
+    npc.pause(7.5);
+    lastReply = "...";
+    renderDrawer(true);
+    const reply = await onAskNPC?.(npc, msg);
+    if (selected?.kind === "npc" && selected.npc.id === npc.id && reply) {
+      lastReply = reply;
+      renderDrawer(true);
+    }
+  });
 
   body.addEventListener("click", (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>("[data-act],[data-npc]");
@@ -301,6 +349,10 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
       if (activeBldgHl && activeBldgHl !== nextHl) activeBldgHl.visible = false;
       activeBldgHl = nextHl;
       if (activeBldgHl) { pulse += dt * 3.5; bldgHlMat.opacity = 0.16 + Math.sin(pulse) * 0.05; activeBldgHl.visible = true; }
+      if (typingLock && selected?.kind === "npc") {
+        selected.npc.pause(2.0);
+        selected.npc.faceTarget(camera.position, 2.0);
+      }
       if (following && selected?.kind === "npc") {
         if (!selected.npc.model?.root.visible || selected.npc.getState() === "INDOORS") {
           following = false;

@@ -17,6 +17,7 @@ import { initTumbleweeds } from "@/entities/tumbleweed.js";
 import { initHawks } from "@/entities/hawks.js";
 import { initHorses } from "@/entities/horse/index.js";
 import { initBubbleChat } from "@/ui/bubble-chat.js";
+import { requestAIDialogue } from "@/services/ai-dialogue.js";
 import { initBuildingPanels } from "@/ui/building-panel.js";
 import { initInspector } from "@/ui/inspector.js";
 import { initMobileExperience } from "@/ui/mobile.js";
@@ -102,6 +103,16 @@ const inspector = initInspector({
   onTalk: (npc) => {
     const partner = npcs.find((n) => n.id !== npc.id && n.model?.root.visible);
     if (partner) conversations.triggerPairConversation(npc, partner);
+  },
+  onAskNPC: async (npc, message) => {
+    const reply = await requestAIDialogue({
+      speaker: npc.name,
+      listener: "Stranger",
+      location: npc.getCurrentActivity(),
+      previousLine: message,
+    });
+    bubbleChat.showBubble(npc.id, npc.name, reply, () => npc.getPosition(), 6.0);
+    return reply;
   },
 });
 
@@ -193,19 +204,15 @@ function animate() {
   audio.updateCrowd(nearbyNPCs);
   audio.updateFootsteps(closestWalkingDist);
   horses.update(dt, npcs);
-  updateNPCLanterns(
-    scene,
-    npcs,
-    camera,
-    wState.timeOfDay === "night" ? 1 : wState.timeOfDay === "sunset" ? 0.4 : 0
-  );
-  conversations.update(dt);
+  const nightLevel = wState.timeOfDay === "night" ? 1 : wState.timeOfDay === "sunset" ? 0.55 : 0;
+  updateNPCLanterns(scene, npcs, camera, wState.timeOfDay === "night" ? 1 : wState.timeOfDay === "sunset" ? 0.4 : 0);
+  conversations.update(dt, wState.timeOfDay === "day" && wState.condition === "clear");
   bubbleChat.update(camera, dt);
   buildingPanels.update(camera);
   inspector.update(dt);
   tumbleweeds.update(dt, buildingBoxes);
   hawks.update(dt);
-  particles.update(dt);
+  particles.update(dt, nightLevel);
   clouds.update(dt, wState);
   controls.update(dt);
 

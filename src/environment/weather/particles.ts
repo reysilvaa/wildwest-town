@@ -19,7 +19,7 @@ import {
 import { QUALITY } from "@/core/quality.js";
 
 export interface ParticleEffects {
-  update: (dt: number) => void;
+  update: (dt: number, nightIntensity?: number) => void;
   spawnHoofDust: (x: number, y: number, z: number, intensity?: number) => void;
 }
 
@@ -155,7 +155,55 @@ export function initParticleEffects(scene: THREE.Scene): ParticleEffects {
   scene.add(hoofDust.emitter);
   batchRenderer.addSystem(hoofDust);
 
+  // 4. Night campfire on the open edge of Main Street (logs + flickering PointLight + GPU fire/embers)
+  const campX = 14.8;
+  const campZ = 15.5;
+  const campGroup = new THREE.Group();
+  campGroup.position.set(campX, 0.05, campZ);
+  const logMat = new THREE.MeshStandardMaterial({ color: 0x3b2414, roughness: 0.95 });
+  const logGeo = new THREE.CylinderGeometry(0.06, 0.07, 0.9, 5);
+  for (let i = 0; i < 4; i++) {
+    const log = new THREE.Mesh(logGeo, logMat);
+    log.rotation.z = Math.PI / 2 - 0.22;
+    log.rotation.y = (i / 4) * Math.PI * 2;
+    log.position.y = 0.08;
+    campGroup.add(log);
+  }
+  const campLight = new THREE.PointLight(0xff7b29, 0, 14, 1.8);
+  campLight.position.set(0, 0.55, 0);
+  campGroup.add(campLight);
+  scene.add(campGroup);
+
+  const fireMat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const campFire = new ParticleSystem({
+    duration: 4,
+    looping: true,
+    startLife: new IntervalValue(0.45, 1.05),
+    startSpeed: new IntervalValue(0.6, 1.4),
+    startSize: new IntervalValue(0.22, 0.52),
+    startColor: new ConstantColor(new QVector4(1.0, 0.55, 0.15, 0.9)),
+    worldSpace: true,
+    emissionOverTime: new ConstantValue(QUALITY.tier === "low" ? 6 : 14),
+    shape: new ConeEmitter({ radius: 0.22, angle: 0.22 }),
+    material: fireMat,
+    renderMode: RenderMode.BillBoard,
+    behaviors: [
+      new SizeOverLife(new PiecewiseBezier([[new Bezier(1.0, 0.7, 0.35, 0.05), 0]])),
+      new ColorOverLife(makeFadeGradient(1.0, 0.42, 0.08, 0.88)),
+    ],
+  });
+  campFire.emitter.position.set(campX, 0.18, campZ);
+  campFire.emitter.rotation.x = -Math.PI / 2;
+  scene.add(campFire.emitter);
+  batchRenderer.addSystem(campFire);
+
   let dustCooldown = 0;
+  let fireTime = 0;
 
   function spawnHoofDust(x: number, y: number, z: number, intensity = 1): void {
     if (dustCooldown > 0) return;
@@ -164,8 +212,14 @@ export function initParticleEffects(scene: THREE.Scene): ParticleEffects {
     dustCooldown = Math.max(0.08, 0.16 / Math.max(0.5, intensity));
   }
 
-  function update(dt: number): void {
+  function update(dt: number, nightIntensity = 0): void {
     if (dustCooldown > 0) dustCooldown -= dt;
+    fireTime += dt;
+    const fireOn = nightIntensity > 0.15;
+    campFire.emitter.visible = fireOn;
+    campLight.intensity = fireOn
+      ? nightIntensity * (2.6 + Math.sin(fireTime * 11) * 0.45 + Math.sin(fireTime * 19) * 0.25)
+      : 0;
     batchRenderer.update(dt);
   }
 

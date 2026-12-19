@@ -3,7 +3,7 @@ import type { BubbleChatSystem } from "@/ui/bubble-chat.js";
 import { requestAIDialogue } from "@/services/ai-dialogue.js";
 
 export interface ConversationManager {
-  update: (dt: number) => void;
+  update: (dt: number, isDayClear?: boolean) => void;
   triggerPairConversation: (npcA: NPCController, npcB: NPCController) => Promise<void>;
 }
 
@@ -23,6 +23,7 @@ export function initConversationManager(
   let checkTimer = 3.0;
   const pairCooldowns: Map<string, number> = new Map();
   let soloAmbientTimer = 12.0;
+  let standoffTimer = 38.0;
 
   function getPairKey(a: NPCController, b: NPCController): string {
     return [a.id, b.id].sort().join("<->");
@@ -71,7 +72,7 @@ export function initConversationManager(
     bubbleChat.showBubble(npc.id, npc.name, line, () => npc.getPosition(), 4.0);
   }
 
-  function update(dt: number) {
+  function update(dt: number, isDayClear = false) {
     for (const [key, cd] of pairCooldowns.entries()) {
       const nextCd = cd - dt;
       if (nextCd <= 0) pairCooldowns.delete(key);
@@ -132,6 +133,36 @@ export function initConversationManager(
       if (eligible.length > 0) {
         const picked = eligible[Math.floor(Math.random() * eligible.length)]!;
         triggerSoloAmbient(picked);
+      }
+    }
+
+    // High Noon Standoff: periodic tense face-off between two center-town NPCs on clear days
+    if (isDayClear && !activeDialogue) {
+      standoffTimer -= dt;
+      if (standoffTimer <= 0) {
+        standoffTimer = 55 + Math.random() * 30;
+        const centerOutdoor = npcs.filter(
+          (n) => n.getZone() === "center" && n.model?.root.visible && !n.isPaused() && n.getState() !== "INDOORS"
+        );
+        for (let i = 0; i < centerOutdoor.length; i++) {
+          const a = centerOutdoor[i]!;
+          const b = centerOutdoor.find((o, k) => k > i && a.getPosition().distanceTo(o.getPosition()) < 9);
+          if (b) {
+            a.faceTarget(b.getPosition(), 6.5);
+            b.faceTarget(a.getPosition(), 6.5);
+            a.pause(6.2);
+            b.pause(6.2);
+            void requestAIDialogue({
+              speaker: a.name,
+              listener: b.name,
+              location: "High Noon Standoff on Main Street",
+              previousLine: "This town ain't big enough for the both of us.",
+            }).then((line) => {
+              bubbleChat.showBubble(a.id, a.name, line, () => a.getPosition(), 4.5);
+            });
+            break;
+          }
+        }
       }
     }
   }
