@@ -97,6 +97,8 @@ const inspector = initInspector({
   npcs,
   getExtraNPCs: horses.getRiders,
   getBuildings: world.getBuildings,
+  getSaloonState: audio.getSaloonState,
+  onNextSaloonTrack: audio.nextSaloonTrack,
   onTalk: (npc) => {
     const partner = npcs.find((n) => n.id !== npc.id && n.model?.root.visible);
     if (partner) conversations.triggerPairConversation(npc, partner);

@@ -14,11 +14,13 @@ export interface InspectorOptions {
   getExtraNPCs?: () => readonly NPCController[];
   getBuildings: () => readonly InteractiveBuilding[];
   onTalk?: (npc: NPCController) => void;
+  getSaloonState?: () => { title: string; playing: boolean };
+  onNextSaloonTrack?: () => void;
 }
 
 type Target = { kind: "npc"; npc: NPCController } | { kind: "building"; building: InteractiveBuilding } | null;
 
-export function initInspector({ scene, camera, controls, domElement, npcs, getExtraNPCs, getBuildings, onTalk }: InspectorOptions) {
+export function initInspector({ scene, camera, controls, domElement, npcs, getExtraNPCs, getBuildings, onTalk, getSaloonState, onNextSaloonTrack }: InspectorOptions) {
   const getAllNPCs = (): readonly NPCController[] => (getExtraNPCs ? [...npcs, ...getExtraNPCs()] : npcs);
   const tip = document.body.appendChild(Object.assign(document.createElement("div"), { className: "insp-tip" }));
   const drawer = document.body.appendChild(Object.assign(document.createElement("aside"), { className: "insp-drawer" }));
@@ -212,7 +214,10 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
         `<span class="insp-k">Position</span><span class="insp-v">${p.x.toFixed(1)}, ${p.z.toFixed(1)}</span></div>` +
         `<div class="insp-acts"><button class="insp-btn" data-act="follow">${following ? "Unfollow" : "Follow"}</button><button class="insp-btn alt" data-act="talk">Greet</button></div>`;
     } else {
-      const b = selected.building, sig = `b:${b.id}:${b.occupants.map((o) => o.id).join(",")}`;
+      const b = selected.building;
+      const isSaloon = /saloon/i.test(b.label);
+      const radio = isSaloon ? getSaloonState?.() : undefined;
+      const sig = `b:${b.id}:${b.occupants.map((o) => o.id).join(",")}:${radio?.title ?? ""}`;
       if (!force && sig === lastSig) return;
       lastSig = sig;
       const occ = b.occupants.length
@@ -221,11 +226,18 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
       const iconHtml = b.iconUrl
         ? `<img class="insp-av" src="${b.iconUrl}" alt="${b.label}"/>`
         : `<div class="insp-ic">${b.label[0]}</div>`;
+      const radioHtml = radio
+        ? `<div class="insp-k" style="margin-top:8px">Saloon Radio</div>` +
+          `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:8px;background:rgba(107,68,42,0.14);margin-bottom:8px">` +
+          `<span style="font-size:12px;font-weight:600">♪ ${radio.title}</span>` +
+          `<button class="insp-btn alt" style="padding:3px 9px;font-size:11px;flex:0 0 auto" data-act="next-song">Next ⏭</button></div>`
+        : "";
       body.innerHTML =
         `<div class="insp-head">${iconHtml}<div>` +
         `<div class="insp-name">${b.label}</div><div class="insp-tags"><span class="insp-tag red">OPEN</span><span class="insp-tag">${b.occupants.length} INSIDE</span></div></div>` +
         `<button class="insp-x" data-act="close" title="Close (Esc)">${closeIcon}</button></div>` +
         `<div class="insp-k">Occupants</div><div class="insp-occ">${occ}</div>` +
+        radioHtml +
         `<div class="insp-acts"><button class="insp-btn" data-act="focus">Focus Cam</button><button class="insp-btn alt" data-act="door">Open Door</button></div>`;
     }
     drawer.classList.add("open");
@@ -245,6 +257,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
     else if (act === "focus" && selected) focusOn(selected.kind === "npc" ? selected.npc.getPosition() : selected.building.entryPos, selected.kind === "npc" ? 5.5 : 11.5, selected.kind === "npc" ? 2.8 : 6);
     else if (act === "talk" && selected?.kind === "npc") { selected.npc.faceTarget(camera.position, 4.5); selected.npc.pause(3.5); onTalk?.(selected.npc); }
     else if (act === "door" && selected?.kind === "building") triggerBuildingDoor(selected.building, 3.0);
+    else if (act === "next-song") { onNextSaloonTrack?.(); renderDrawer(true); }
   });
 
   domElement.addEventListener("pointermove", (e) => {

@@ -36,6 +36,8 @@ export interface AudioSystem {
   updateCrowd: (nearbyCount: number) => void;
   updateFootsteps: (closestWalkingDist: number) => void;
   updateWindmill: (closestDist: number) => void;
+  getSaloonState: () => { title: string; playing: boolean };
+  nextSaloonTrack: () => void;
   toggleMute: () => boolean;
   isMuted: () => boolean;
 }
@@ -210,6 +212,22 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
     hooves.rate(rate);
   }
 
+  function formatTrackTitle(url: string): string {
+    const file = url.split("/").pop() ?? "Saloon Piano";
+    return file.replace(/^\d+-/, "").replace(/\.[^.]+$/, "").replace(/_/g, " ");
+  }
+
+  function nextSaloonTrack(): void {
+    saloonTrackIdx = (saloonTrackIdx + 1) % SALOON_PLAYLIST.length;
+    const next = loadSaloonTrack(saloonTrackIdx);
+    if (saloonTargetVol > 0.005) next.play();
+  }
+
+  function getSaloonState(): { title: string; playing: boolean } {
+    const url = SALOON_PLAYLIST[saloonTrackIdx % SALOON_PLAYLIST.length] ?? saloonAudioUrl;
+    return { title: formatTrackTitle(url), playing: Boolean(saloonTrack?.playing() && saloonTargetVol > 0.01) };
+  }
+
   function updateSaloon(closestDist: number): void {
     if (!started || closestDist > 26) {
       saloonTargetVol = 0;
@@ -315,6 +333,8 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
     updateCrowd,
     updateFootsteps,
     updateWindmill,
+    getSaloonState,
+    nextSaloonTrack,
     toggleMute,
     isMuted,
   };
