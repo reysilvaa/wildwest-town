@@ -28,7 +28,7 @@ const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath("/draco/");
 const sharedLoader = new GLTFLoader();
 sharedLoader.setDRACOLoader(dracoLoader);
-const gltfQueue = createPriorityQueue<GLTF>(5);
+const gltfQueue = createPriorityQueue<GLTF>(8);
 const assetCache = new Map<AssetKey, THREE.Group>();
 let manifestPromise: Promise<ModelsManifest> | null = null;
 let flatLookupPromise: Promise<Map<string, string>> | null = null;
@@ -76,7 +76,8 @@ export async function resolveAssetUrl(keyOrUrl: AssetKey): Promise<string> {
 }
 
 async function fetchModelWithCache(url: string): Promise<GLTF> {
-  if (import.meta.env.DEV) return sharedLoader.loadAsync(url);
+  const bypassCache = typeof window !== "undefined" && window.location.search.includes("nocache");
+  if (bypassCache) return sharedLoader.loadAsync(url);
 
   const basePath = url.slice(0, url.lastIndexOf("/") + 1);
   const cachedBuf = await getCachedModel(url);
