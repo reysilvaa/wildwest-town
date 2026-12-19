@@ -193,7 +193,7 @@ export async function createNPCRagdoll(
   if (head && sceneRoot) {
     let foundHat: THREE.Mesh | null = null;
     npcRoot.traverse((c) => {
-      if (!foundHat && c.userData.isHat && (c as THREE.Mesh).isMesh) {
+      if (!foundHat && c.visible && c.userData.isHat && (c as THREE.Mesh).isMesh) {
         foundHat = c as THREE.Mesh;
       }
     });

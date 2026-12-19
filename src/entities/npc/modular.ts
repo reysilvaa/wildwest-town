@@ -180,6 +180,7 @@ export async function assembleModularCharacter(
         if ((child as THREE.SkinnedMesh).isSkinnedMesh) {
           const sm = child as THREE.SkinnedMesh;
           if (tag === "hat") sm.userData.isHat = true;
+          sm.frustumCulled = false;
           sm.bind(skeleton!, sm.bindMatrix);
           (baseArmature || root).add(sm);
         } else if ((child as THREE.Mesh).isMesh) {
