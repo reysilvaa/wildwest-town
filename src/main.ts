@@ -189,7 +189,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key.toLowerCase() === "u") (window as unknown as { triggerDuel: () => void }).triggerDuel();
 });
 
-const clock = new THREE.Clock();
+const timer = new THREE.Timer();
 let shadowTimer = 0;
 let shadowInterval = QUALITY.shadowUpdateInterval;
 let fpsFrames = 0;
@@ -214,7 +214,8 @@ function animate() {
     return;
   }
   rafId = requestAnimationFrame(animate);
-  const dt = Math.min(clock.getDelta(), 0.1);
+  timer.update();
+  const dt = Math.min(timer.getDelta(), 0.1);
   const wState = weather.getState();
 
   const mountedHorse = horses.getPlayerHorsePose();
@@ -299,7 +300,7 @@ function animate() {
 
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden && !rafId) {
-    clock.getDelta();
+    timer.reset();
     animate();
   }
 });

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="crown" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#8b5a2b"/>
+      <stop offset="100%" stop-color="#4e2e14"/>
+    </linearGradient>
+    <linearGradient id="brim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#6e421d"/>
+      <stop offset="100%" stop-color="#3a200c"/>
+    </linearGradient>
+  </defs>
+  <!-- Curved cowboy hat brim -->
+  <path d="M4 39 C12 46, 52 46, 60 39 C62 43, 54 51, 32 51 C10 51, 2 43, 4 39 Z" fill="url(#brim)" stroke="#241307" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Crown with classic cattleman crease -->
+  <path d="M17 40 L20 20 C21 15, 27 14, 32 18 C37 14, 43 15, 44 20 L47 40 Z" fill="url(#crown)" stroke="#241307" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Center crease highlight -->
+  <path d="M24 20 C28 24, 36 24, 40 20" fill="none" stroke="#3a200c" stroke-width="2" stroke-linecap="round"/>
+  <!-- Leather hatband -->
+  <path d="M17.6 35.5 Q32 39 46.4 35.5 L47 40 Q32 43.5 17 40 Z" fill="#2b1709"/>
+  <!-- Brass buckle -->
+  <rect x="28.5" y="36.2" width="7" height="5" rx="1" fill="none" stroke="#d4a359" stroke-width="1.8"/>
+  <line x1="32" y1="36.5" x2="32" y2="40.9" stroke="#d4a359" stroke-width="1.4"/>
+</svg>

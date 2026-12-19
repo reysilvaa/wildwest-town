@@ -1,5 +1,5 @@
 const API_URL = import.meta.env.VITE_AI_API_URL || "https://api.rdhx.tech/v1/chat/completions";
-const MODELS_URL = API_URL.replace(/\/chat\/completions\/?$/, "/models");
+const MODELS_URL = import.meta.env.VITE_AI_MODELS_URL || "https://api.rdhx.tech/v1/models";
 const API_KEY = import.meta.env.VITE_AI_API_KEY || "";
 const FALLBACK_MODEL = "glm-5.3-flash";
 const REQUEST_TIMEOUT_MS = 18000;
@@ -145,7 +145,7 @@ class AIDialogueService {
 
     let prompt = "";
     if (listener === "Stranger" && previousLine) {
-      prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885) near ${location}. ${envContext}${memoryHint} A visitor just asked/said to you: "${previousLine}". Answer them directly in character in ONE short natural sentence (max 18 words), matching the visitor's language (Indonesian if they wrote Indonesian, English if English). Plain text only, no quotes or emojis.`;
+      prompt = `You are ${speaker}, a resident in an 1885 Wild West town near ${location}. ${envContext}${memoryHint} A visitor said: "${previousLine}". Reply in character in ONE short natural sentence (max 16 words) using the EXACT same language as the visitor's message (English for English, casual natural Indonesian without awkward literal slang if Indonesian). Plain text only, no quotes or emojis.`;
     } else if (listener && previousLine) {
       prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885). ${envContext}${memoryHint} ${listener} just said to you: "${previousLine}". Reply in ONE short, natural sentence (max 10 words) in authentic frontier dialect. Do not use quotes, emojis, or stage directions.`;
     } else if (listener) {
@@ -154,8 +154,7 @@ class AIDialogueService {
       prompt = `You are ${speaker}, resting near the ${location} in an 1885 frontier town. ${envContext} Speak ONE short ambient thought or mutter (max 8 words) to yourself. Do not use quotes, emojis, or stage directions.`;
     }
 
-    const models = await this.getAvailableModels();
-    const model = models[this.modelCursor % models.length] ?? FALLBACK_MODEL;
+    const model = this.modelCursor === 0 ? FALLBACK_MODEL : ((await this.getAvailableModels())[this.modelCursor % (await this.getAvailableModels()).length] ?? FALLBACK_MODEL);
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
@@ -168,12 +167,13 @@ class AIDialogueService {
           messages: [
             {
               role: "system",
-              content: "You are an NPC dialogue writer for a gritty 1885 Western frontier video game. Keep responses under 10 words, rugged, period-accurate, strictly plain text with zero quotes or emojis.",
+              content: "1885 Wild West NPC. Reply in ONE short rugged sentence (<=12 words), plain text, no quotes/emojis.",
             },
             { role: "user", content: prompt },
           ],
-          max_tokens: listener === "Stranger" ? 90 : 35,
-          temperature: 0.8,
+          reasoning_effort: "low",
+          max_tokens: 220,
+          temperature: 0.75,
         }),
         signal: controller.signal,
       });
@@ -181,6 +181,7 @@ class AIDialogueService {
 
       if (!res.ok) {
         this.modelCursor++;
+        console.warn(`[AI Dialogue] HTTP ${res.status} (${model}, hasKey=${Boolean(API_KEY)})`);
         const fallback = this.getFallbackDialogue(request);
         this.remember(speaker, fallback);
         return fallback;
@@ -195,11 +196,13 @@ class AIDialogueService {
         .replace(/\n[\s\S]*/g, "")
         .trim();
 
+      if (!cleaned) console.warn(`[AI Dialogue] Empty content from ${model}`, data.choices?.[0]?.message);
       const finalLine = cleaned && cleaned.length > 0 ? cleaned.slice(0, 160) : this.getFallbackDialogue(request);
       this.remember(speaker, finalLine);
       return finalLine;
-    } catch {
+    } catch (err) {
       clearTimeout(timeoutId);
+      console.warn("[AI Dialogue] Request failed:", err);
       const fallback = this.getFallbackDialogue(request);
       this.remember(speaker, fallback);
       return fallback;

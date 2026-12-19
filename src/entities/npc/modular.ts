@@ -157,13 +157,17 @@ export async function assembleModularCharacter(
     if (!url || !skeleton) return;
     try {
       const propGltf = await loadGLTF(url);
-      const cloned = SkeletonUtils.clone(propGltf.scene);
-
+      if (!propGltf?.scene) return;
+      const cloned = SkeletonUtils.clone(propGltf.scene) ?? propGltf.scene.clone(true);
+      const meshes: THREE.Object3D[] = [];
       cloned.traverse((child) => {
-        const isIcosphere = child.name.toLowerCase().includes("icosphere");
-        if (isIcosphere) return;
+        if ((child as THREE.Mesh).isMesh && !child.name.toLowerCase().includes("icosphere")) {
+          meshes.push(child);
+        }
+      });
 
-        if (tintColor !== undefined && (child as THREE.Mesh).isMesh) {
+      for (const child of meshes) {
+        if (tintColor !== undefined) {
           const mesh = child as THREE.Mesh;
           const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
           const tinted = mats.map((m) => {
@@ -183,13 +187,13 @@ export async function assembleModularCharacter(
           sm.frustumCulled = false;
           sm.bind(skeleton!, sm.bindMatrix);
           (baseArmature || root).add(sm);
-        } else if ((child as THREE.Mesh).isMesh) {
+        } else {
           if (tag === "hat") child.userData.isHat = true;
           const targetBone = skeleton?.getBoneByName(boneName);
           if (targetBone) targetBone.add(child);
           else root.add(child);
         }
-      });
+      }
     } catch (err) {
       console.warn(`[ModularNPC] Failed to attach prop from ${url}:`, err);
     }
