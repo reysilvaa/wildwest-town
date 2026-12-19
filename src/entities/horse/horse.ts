@@ -283,6 +283,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
               horseInst.riderDead = true;
               horseInst.mountState = "dismounted";
               horseInst.pauseTimer = 6.5;
+              horseInst.reins?.forEach((r) => { r.mesh.visible = false; });
               ejectRiderRagdoll(scene, horseInst.root, horseInst.riderRoot, horseInst.riderMixer, impulseDir, (rg) => {
                 if (horseInst.riderDead && rg) horseInst.riderRagdoll = rg;
                 else rg?.dispose();
@@ -371,6 +372,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
     }
     if (!best) return false;
     playerHorse = best;
+    best.reins?.forEach((r) => { r.mesh.visible = false; });
     horseTrot.reset();
     horseGallop.reset();
     CrowdWorld.getInstance().stopAgent(best.root.name);
@@ -510,7 +512,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         }
       }
       if (h.reins) {
-        const showReins = h.mountState === "mounted";
+        const showReins = h.mountState === "mounted" && !h.riderDead;
         for (let r = 0; r < h.reins.length; r++) {
           const rein = h.reins[r]!;
           rein.mesh.visible = showReins;

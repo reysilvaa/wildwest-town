@@ -16,6 +16,7 @@ export interface NPCControlOptions {
   getMountedHorsePose?: () => { position: THREE.Vector3; rotationY: number; speed: number } | null;
   onGunshot: (hitPos?: { x: number; y: number; z: number }) => void;
   onFootstep?: (dist: number) => void;
+  onFootprint?: (x: number, y: number, z: number, rotY: number, isLeft: boolean) => void;
   onDust?: (x: number, y: number, z: number, intensity: number) => void;
 }
 
@@ -24,6 +25,8 @@ export class NPCControl {
   private activeLocomotion: LocomotionMode = "Idle";
   private aiming = false;
   private dustTimer = 0;
+  private stepTimer = 0;
+  private leftFoot = false;
   private leanAngle = 0;
 
   private readonly walkMove = new WalkMovement();
@@ -192,6 +195,12 @@ export class NPCControl {
     if (res.moved) {
       this.target.teleport(res.x, res.y, res.z);
       this.opts.onFootstep?.(1.0);
+      this.stepTimer -= dt;
+      if (this.stepTimer <= 0) {
+        this.stepTimer = res.mode === "Run" ? 0.24 : 0.38;
+        this.leftFoot = !this.leftFoot;
+        this.opts.onFootprint?.(res.x, res.y, res.z, res.rotY, this.leftFoot);
+      }
       if (res.mode === "Run" && this.opts.onDust) {
         this.dustTimer -= dt;
         if (this.dustTimer <= 0) {

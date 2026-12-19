@@ -127,6 +127,8 @@ const npcControl = initNPCControl({
     if (pos) setTimeout(() => particles.spawnBloodPool(pos.x, pos.y, pos.z), 450);
   },
   onFootstep: (dist) => audio.updateFootsteps(dist),
+  onFootprint: (x, y, z, rotY, isLeft) =>
+    particles.spawnFootprint(x, y, z, rotY, weather.getState().condition === "rain", isLeft),
   onDust: particles.spawnHoofDust,
 });
 
@@ -196,6 +198,8 @@ let fpsFrames = 0;
 let fpsTime = 0;
 let perfLevel = 0;
 let arrivalTimer = 18;
+let npcStepTimer = 0;
+let npcStepLeft = false;
 let rafId = 0;
 
 let stats: { update: () => void } | null = null;
@@ -242,8 +246,22 @@ function animate() {
   audio.update(dt);
   CrowdWorld.getInstance().update(dt);
   const npcEnv = { isRaining: wState.condition === "rain", isNight: wState.timeOfDay === "night" };
+  npcStepTimer -= dt;
+  const emitNpcSteps = npcStepTimer <= 0;
+  if (emitNpcSteps) {
+    npcStepTimer = 0.42;
+    npcStepLeft = !npcStepLeft;
+  }
   for (let i = 0; i < npcs.length; i++) {
-    npcs[i]?.update(dt, npcEnv);
+    const n = npcs[i];
+    if (!n) continue;
+    n.update(dt, npcEnv);
+    if (emitNpcSteps && n.model?.root.visible && n.getState() === "WALK") {
+      const p = n.getPosition();
+      if (camera.position.distanceToSquared(p) < 625) {
+        particles.spawnFootprint(p.x, p.y, p.z, n.model.root.rotation.y, npcEnv.isRaining, npcStepLeft);
+      }
+    }
   }
   updateSpatialAudio(camera.position, controls.target, world.getBuildings(), npcs, audio);
 

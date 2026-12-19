@@ -24,6 +24,7 @@ export interface ParticleEffects {
   update: (dt: number, nightIntensity?: number) => void;
   spawnHoofDust: (x: number, y: number, z: number, intensity?: number) => void;
   spawnBloodPool: (x: number, y: number, z: number) => void;
+  spawnFootprint: (x: number, y: number, z: number, rotY: number, isMud: boolean, isLeft: boolean) => void;
 }
 
 let sharedBloodTex: THREE.CanvasTexture | null = null;
@@ -62,6 +63,27 @@ function makeFadeGradient(r: number, g: number, b: number, alpha: number): Gradi
   );
 }
 
+let sharedFootprintTex: THREE.CanvasTexture | null = null;
+function getFootprintTexture(): THREE.CanvasTexture {
+  if (sharedFootprintTex) return sharedFootprintTex;
+  const c = document.createElement("canvas");
+  c.width = 64;
+  c.height = 128;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "rgba(255,255,255,0.92)";
+  // Boot front sole
+  ctx.beginPath();
+  ctx.ellipse(32, 42, 16, 28, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // Boot heel
+  ctx.beginPath();
+  ctx.ellipse(32, 94, 13, 15, 0, 0, Math.PI * 2);
+  ctx.fill();
+  sharedFootprintTex = new THREE.CanvasTexture(c);
+  sharedFootprintTex.colorSpace = THREE.SRGBColorSpace;
+  return sharedFootprintTex;
+}
+
 interface HoofSprite {
   sprite: THREE.Sprite;
   mat: THREE.SpriteMaterial;
@@ -80,6 +102,8 @@ class ParticleEffectsSystem extends BaseWorldSystem implements ParticleEffects {
   private readonly bloodPools: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; age: number; maxScale: number }> = [];
   private readonly bloodGeo: THREE.PlaneGeometry;
   private readonly hoofSprites: HoofSprite[] = [];
+  private readonly footprints: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; age: number; baseOpacity: number }> = [];
+  private footprintCursor = 0;
   private hoofCursor = 0;
   private dustCooldown = 0;
   private fireTime = 0;
@@ -192,6 +216,23 @@ class ParticleEffectsSystem extends BaseWorldSystem implements ParticleEffects {
       scene.add(sprite);
       this.hoofSprites.push({ sprite, mat, age: 99, life: 0.85, vx: 0, vy: 0.4, vz: 0, maxScale: 1.4 });
     }
+
+    // 5. Pooled boot footprints (mud & dry sand)
+    const fpGeo = new THREE.PlaneGeometry(0.22, 0.42);
+    fpGeo.rotateX(-Math.PI / 2);
+    const fpTex = getFootprintTexture();
+    for (let i = 0; i < 40; i++) {
+      const mat = new THREE.MeshStandardMaterial({
+        map: fpTex, transparent: true, opacity: 0, depthWrite: false,
+        polygonOffset: true, polygonOffsetFactor: -4,
+      });
+      const mesh = new THREE.Mesh(fpGeo, mat);
+      mesh.visible = false;
+      mesh.receiveShadow = true;
+      mesh.renderOrder = 2;
+      scene.add(mesh);
+      this.footprints.push({ mesh, mat, age: 99, baseOpacity: 0.55 });
+    }
   }
 
   public spawnBloodPool = (x: number, y: number, z: number): void => {
@@ -223,6 +264,22 @@ class ParticleEffectsSystem extends BaseWorldSystem implements ParticleEffects {
     p.sprite.scale.setScalar(0.35);
     p.sprite.visible = true;
     this.dustCooldown = Math.max(0.07, 0.14 / Math.max(0.5, intensity));
+  };
+
+  public spawnFootprint = (x: number, y: number, z: number, rotY: number, isMud: boolean, isLeft: boolean): void => {
+    const fp = this.footprints[this.footprintCursor++ % this.footprints.length]!;
+    const side = (isLeft ? 1 : -1) * 0.13;
+    const fx = x + Math.cos(rotY) * side;
+    const fz = z - Math.sin(rotY) * side;
+    const fy = Math.max(y, getGroundHeightOnly(fx, fz)) + 0.055;
+    fp.mesh.position.set(fx, fy, fz);
+    fp.mesh.rotation.y = rotY + Math.PI;
+    fp.mat.color.setHex(isMud ? 0x1c1008 : 0x5a3c20);
+    fp.mat.roughness = isMud ? 0.2 : 0.92;
+    fp.baseOpacity = isMud ? 0.85 : 0.58;
+    fp.mat.opacity = fp.baseOpacity;
+    fp.age = 0;
+    fp.mesh.visible = true;
   };
 
   public update(dt: number, nightIntensity = 0): void {
@@ -263,6 +320,16 @@ class ParticleEffectsSystem extends BaseWorldSystem implements ParticleEffects {
         p.sprite.position.z += p.vz * dt;
         p.sprite.scale.setScalar(0.35 + (p.maxScale - 0.35) * t);
         p.mat.opacity = (1 - t) * (1 - t) * 0.82;
+      }
+    }
+
+    for (let i = 0; i < this.footprints.length; i++) {
+      const fp = this.footprints[i]!;
+      if (!fp.mesh.visible) continue;
+      fp.age += dt;
+      if (fp.age > 9) {
+        fp.mat.opacity = Math.max(0, fp.baseOpacity * (1 - (fp.age - 9) / 3));
+        if (fp.age >= 12) fp.mesh.visible = false;
       }
     }
 
