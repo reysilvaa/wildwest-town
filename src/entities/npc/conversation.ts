@@ -21,7 +21,8 @@ export function initConversationManager(
   npcs: NPCController[],
   bubbleChat: BubbleChatSystem,
   onStandoff?: () => void,
-  onGunshot?: (loserPos: { x: number; y: number; z: number }) => void
+  onGunshot?: (loserPos: { x: number; y: number; z: number }) => void,
+  getEnv?: () => { timeOfDay: "day" | "sunset" | "night"; weather: "clear" | "rain" | "dust" }
 ): ConversationManager {
   let activeDialogue: ActiveDialogue | null = null;
   let checkTimer = 3.0;
@@ -51,6 +52,7 @@ export function initConversationManager(
       speaker: npcA.name,
       listener: npcB.name,
       location,
+      ...getEnv?.(),
     });
 
     bubbleChat.showBubble(npcA.id, npcA.name, lineA, () => npcA.getPosition(), 4.2);
@@ -71,6 +73,7 @@ export function initConversationManager(
     const line = await requestAIDialogue({
       speaker: npc.name,
       location,
+      ...getEnv?.(),
     });
 
     bubbleChat.showBubble(npc.id, npc.name, line, () => npc.getPosition(), 4.0);
@@ -164,6 +167,7 @@ export function initConversationManager(
           listener: npcA.name,
           location,
           previousLine: lineA,
+          ...getEnv?.(),
         }).then((lineB) => {
           bubbleChat.showBubble(npcB.id, npcB.name, lineB, () => npcB.getPosition(), 4.2);
         });

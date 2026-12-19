@@ -48,7 +48,17 @@ export interface DialogueRequest {
   listener?: string;
   location?: string;
   previousLine?: string;
+  timeOfDay?: "day" | "sunset" | "night";
+  weather?: "clear" | "rain" | "dust";
 }
+
+const npcMemory = new Map<string, string[]>();
+const remember = (speaker: string, line: string) => {
+  const list = npcMemory.get(speaker) ?? [];
+  list.push(line);
+  if (list.length > 3) list.shift();
+  npcMemory.set(speaker, list);
+};
 
 // Fallback bank of authentic frontier dialogue pairs and ambient lines
 const FALLBACK_CONVERSATIONS: Record<string, string[]> = {
@@ -142,17 +152,21 @@ function getFallbackDialogue(request: DialogueRequest): string {
  * Gracefully falls back to hardcoded autonomy dialogue on timeout, error, or network drop.
  */
 export async function requestAIDialogue(request: DialogueRequest): Promise<string> {
-  const { speaker, listener, location = "Frontier Town", previousLine } = request;
+  const { speaker, listener, location = "Frontier Town", previousLine, timeOfDay = "day", weather = "clear" } = request;
+
+  const envContext = `Time: ${timeOfDay}, weather: ${weather === "dust" ? "sandstorm" : weather}.`;
+  const past = npcMemory.get(speaker);
+  const memoryHint = past?.length ? ` Recent: ${past.slice(-2).join(" | ")}.` : "";
 
   let prompt = "";
   if (listener === "Stranger" && previousLine) {
-    prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885) near ${location}. A visitor just asked/said to you: "${previousLine}". Answer them directly in character in ONE short natural sentence (max 18 words), matching the visitor's language (Indonesian if they wrote Indonesian, English if English). Plain text only, no quotes or emojis.`;
+    prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885) near ${location}. ${envContext}${memoryHint} A visitor just asked/said to you: "${previousLine}". Answer them directly in character in ONE short natural sentence (max 18 words), matching the visitor's language (Indonesian if they wrote Indonesian, English if English). Plain text only, no quotes or emojis.`;
   } else if (listener && previousLine) {
-    prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885). ${listener} just said to you: "${previousLine}". Reply in ONE short, natural sentence (max 10 words) in authentic frontier dialect. Do not use quotes, emojis, or stage directions.`;
+    prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885). ${envContext}${memoryHint} ${listener} just said to you: "${previousLine}". Reply in ONE short, natural sentence (max 10 words) in authentic frontier dialect. Do not use quotes, emojis, or stage directions.`;
   } else if (listener) {
-    prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885). You meet ${listener} near the ${location}. Say ONE short opening line (max 10 words) in authentic frontier cowboy dialect. Do not use quotes, emojis, or stage directions.`;
+    prompt = `You are ${speaker}, a resident in a 19th-century Wild West town (1885). ${envContext} You meet ${listener} near the ${location}. Say ONE short opening line (max 10 words) in authentic frontier cowboy dialect. Do not use quotes, emojis, or stage directions.`;
   } else {
-    prompt = `You are ${speaker}, resting near the ${location} in an 1885 frontier town. Speak ONE short ambient thought or mutter (max 8 words) to yourself. Do not use quotes, emojis, or stage directions.`;
+    prompt = `You are ${speaker}, resting near the ${location} in an 1885 frontier town. ${envContext} Speak ONE short ambient thought or mutter (max 8 words) to yourself. Do not use quotes, emojis, or stage directions.`;
   }
 
   const models = await getAvailableModels();
@@ -214,13 +228,21 @@ export async function requestAIDialogue(request: DialogueRequest): Promise<strin
         .replace(/^["']|["']$/g, "")
         .replace(/\n[\s\S]*/g, "")
         .trim();
-      if (cleaned.length > 0) return cleaned.slice(0, 160);
+      if (cleaned.length > 0) {
+        const finalLine = cleaned.slice(0, 160);
+        remember(speaker, finalLine);
+        return finalLine;
+      }
     }
 
-    return getFallbackDialogue(request);
+    const fallback = getFallbackDialogue(request);
+    remember(speaker, fallback);
+    return fallback;
   } catch (err: unknown) {
     clearTimeout(timeoutId);
     // Network error or timeout: seamlessly use local autonomy fallback
-    return getFallbackDialogue(request);
+    const fallback = getFallbackDialogue(request);
+    remember(speaker, fallback);
+    return fallback;
   }
 }

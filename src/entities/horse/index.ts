@@ -4,6 +4,7 @@ import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 import { assembleModularCharacter, getRandomHatUrl } from "@/entities/npc/modular.js";
 import { CollisionWorld } from "@/core/collision.js";
+import { isPressed } from "@/control/keyboard.js";
 import { CrowdWorld } from "@/core/crowd.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import { QUALITY } from "@/core/quality.js";
@@ -64,6 +65,8 @@ interface HorseInstance extends HorseAnimState {
 export interface HorseSystem {
   update: (dt: number, npcs?: readonly NPCController[]) => void;
   getRiders: () => readonly NPCController[];
+  togglePlayerMount: (refPos: THREE.Vector3) => boolean;
+  getPlayerHorsePose: () => { position: THREE.Vector3; rotationY: number; speed: number } | null;
 }
 
 const RIDER_NAMES = ["Marshal Vance", "Ranger Cole", "Scout Boone", "Sheriff Garrett", "Deputy Harlan"];
@@ -344,6 +347,44 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
     })
     .catch((err) => console.warn("[Horses] Failed to load horse model:", err));
 
+  let playerHorse: HorseInstance | null = null;
+
+  function togglePlayerMount(refPos: THREE.Vector3): boolean {
+    if (playerHorse) {
+      playerHorse.curSpeed = 0;
+      playerHorse.walkAction?.fadeOut(0.25);
+      playerHorse.idleAction?.reset().fadeIn(0.25).play();
+      playerHorse = null;
+      return false;
+    }
+    let best: HorseInstance | null = null;
+    let bestDist = 22;
+    for (let i = 0; i < horses.length; i++) {
+      const h = horses[i]!;
+      const d = h.root.position.distanceTo(refPos);
+      // Prefer unridden horses slightly
+      const score = h.riderRoot ? d + 3 : d;
+      if (score < bestDist) {
+        bestDist = score;
+        best = h;
+      }
+    }
+    if (!best) return false;
+    playerHorse = best;
+    CrowdWorld.getInstance().stopAgent(best.root.name);
+    best.pauseTimer = 0;
+    return true;
+  }
+
+  function getPlayerHorsePose(): { position: THREE.Vector3; rotationY: number; speed: number } | null {
+    if (!playerHorse) return null;
+    return {
+      position: playerHorse.root.position,
+      rotationY: playerHorse.root.rotation.y,
+      speed: playerHorse.curSpeed,
+    };
+  }
+
   function update(dt: number, npcs?: readonly NPCController[]): void {
     const crowd = CrowdWorld.getInstance();
     let closestMovingDist = Infinity;
@@ -351,6 +392,63 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
 
     for (let i = 0; i < horses.length; i++) {
       const h = horses[i]!;
+      if (h === playerHorse) {
+        const fwd = (isPressed("w") || isPressed("arrowup") ? 1 : 0) - (isPressed("s") || isPressed("arrowdown") ? 1 : 0);
+        const turn = (isPressed("a") || isPressed("arrowleft") ? 1 : 0) - (isPressed("d") || isPressed("arrowright") ? 1 : 0);
+        const sprint = isPressed("shift");
+        const maxSpd = sprint ? 8.2 : 4.2;
+        const targetSpd = fwd > 0 ? maxSpd : fwd < 0 ? -2.2 : 0;
+        h.curSpeed += (targetSpd - h.curSpeed) * Math.min(1, 5.5 * dt);
+        const absSpd = Math.abs(h.curSpeed);
+
+        if (turn !== 0) {
+          h.root.rotation.y += turn * (1.85 + Math.min(0.6, absSpd * 0.08)) * dt;
+        }
+        const targetLean = Math.max(-0.16, Math.min(0.16, turn * (absSpd / 6.0) * 0.16));
+        h.model.rotation.z += (targetLean - h.model.rotation.z) * Math.min(1, 6 * dt);
+
+        if (absSpd > 0.05) {
+          const col = CollisionWorld.getInstance();
+          const px = h.root.position.x;
+          const py = h.root.position.y;
+          const pz = h.root.position.z;
+          const hitNpc = (x: number, z: number) =>
+            Boolean(npcs?.some((n) => n.model?.root.visible && Math.hypot(x - n.getPosition().x, z - n.getPosition().z) < 1.0));
+          const dx = Math.sin(h.root.rotation.y) * h.curSpeed * dt;
+          const dz = Math.cos(h.root.rotation.y) * h.curSpeed * dt;
+          const candX = THREE.MathUtils.clamp(px + dx, -58, 58);
+          const candZ = THREE.MathUtils.clamp(pz + dz, -58, 58);
+          const nx = !col.isWallBlocked(px, py, pz, dx, 0, 0.75) && !hitNpc(candX, pz) ? candX : px;
+          const nz = !col.isWallBlocked(nx, py, pz, 0, dz, 0.75) && !hitNpc(nx, candZ) ? candZ : pz;
+          if (nx === px && nz === pz) h.curSpeed = 0;
+          h.root.position.set(nx, getGroundHeightOnly(nx, nz), nz);
+          if (h.walkAction && !h.walkAction.isRunning()) {
+            h.idleAction?.fadeOut(0.2);
+            h.walkAction.reset().fadeIn(0.2).play();
+          }
+          if (absSpd > 1.2 && options.onHoofDust) {
+            const backX = h.root.position.x - Math.sin(h.root.rotation.y) * 0.7;
+            const backZ = h.root.position.z - Math.cos(h.root.rotation.y) * 0.7;
+            options.onHoofDust(backX, h.root.position.y, backZ, Math.min(2.2, absSpd / 2.2));
+          }
+          closestMovingDist = 0.5;
+          closestMovingSpeed = absSpd;
+        } else if (h.idleAction && !h.idleAction.isRunning()) {
+          h.walkAction?.fadeOut(0.25);
+          h.idleAction.reset().fadeIn(0.25).play();
+        }
+
+        const isMoving = absSpd > 0.25;
+        const gallop = isMoving ? smoothstep((absSpd - 2.4) / 2.8) : 0;
+        h.phase += dt * (isMoving ? 5.2 + gallop * 2.8 : 1.8);
+        h.mixer.timeScale = isMoving ? Math.max(0.5, Math.min(1.7, absSpd / 1.8)) : 1.0;
+        if (isMoving && h.walkAction) h.walkAction.setEffectiveWeight(1 - 0.75 * gallop);
+        h.mixer.update(dt);
+        applyHorseGallop(h, gallop);
+        if (!isMoving) updateHorseOverlay(h, dt);
+        continue;
+      }
+
       const isWalking = Boolean(h.patrol?.length && h.pauseTimer <= 0 && h.mountState === "mounted");
       const gallop = isWalking ? smoothstep((h.curSpeed - 2.0) / 1.8) : 0;
       h.phase += dt * (isWalking ? 5.2 + gallop * 2.3 : 1.8);
@@ -518,5 +616,10 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
     options.onHoovesUpdate?.(closestMovingDist, closestMovingSpeed);
   }
 
-  return { update, getRiders: () => riders };
+  return {
+    update,
+    getRiders: () => riders,
+    togglePlayerMount,
+    getPlayerHorsePose,
+  };
 }

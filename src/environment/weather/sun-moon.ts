@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { Lensflare, LensflareElement } from "three/addons/objects/Lensflare.js";
 
 export type TimeOfDay = "day" | "sunset" | "night";
-export type WeatherCondition = "clear" | "rain";
+export type WeatherCondition = "clear" | "rain" | "dust";
 
 function createSunburstTexture(): THREE.CanvasTexture {
   const canvas = document.createElement("canvas");

@@ -1,7 +1,10 @@
 import * as THREE from "three";
 import type { InteractiveBuilding } from "@/environment/world/town.js";
 
-export function initBuildingPanels(getBuildings: () => readonly InteractiveBuilding[]) {
+export function initBuildingPanels(
+  getBuildings: () => readonly InteractiveBuilding[],
+  onSelectBuilding?: (building: InteractiveBuilding) => void
+) {
   const layer = document.createElement("div");
   layer.className = "bldg-occ-layer";
   document.body.appendChild(layer);
@@ -47,6 +50,16 @@ export function initBuildingPanels(getBuildings: () => readonly InteractiveBuild
       if (!entry) {
         const el = document.createElement("div");
         el.className = "bldg-occ-bubble";
+        if (onSelectBuilding) {
+          el.style.pointerEvents = "auto";
+          el.style.cursor = "pointer";
+          el.title = `Click to focus on ${b.label}`;
+          el.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const current = getBuildings().find((item) => item.id === b.id);
+            if (current) onSelectBuilding(current);
+          });
+        }
         layer.appendChild(el);
         entry = { el, sig: "", lastTf: "" };
         nodes.set(b.id, entry);

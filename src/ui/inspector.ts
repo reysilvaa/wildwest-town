@@ -15,13 +15,15 @@ export interface InspectorOptions {
   getBuildings: () => readonly InteractiveBuilding[];
   onTalk?: (npc: NPCController) => void;
   onAskNPC?: (npc: NPCController, message: string) => Promise<string> | void;
+  onControlNPC?: (npc: NPCController | null) => void;
+  getControlledNPC?: () => NPCController | null;
   getSaloonState?: () => { title: string; playing: boolean };
   onNextSaloonTrack?: () => void;
 }
 
 type Target = { kind: "npc"; npc: NPCController } | { kind: "building"; building: InteractiveBuilding } | null;
 
-export function initInspector({ scene, camera, controls, domElement, npcs, getExtraNPCs, getBuildings, onTalk, onAskNPC, getSaloonState, onNextSaloonTrack }: InspectorOptions) {
+export function initInspector({ scene, camera, controls, domElement, npcs, getExtraNPCs, getBuildings, onTalk, onAskNPC, onControlNPC, getControlledNPC, getSaloonState, onNextSaloonTrack }: InspectorOptions) {
   const getAllNPCs = (): readonly NPCController[] => (getExtraNPCs ? [...npcs, ...getExtraNPCs()] : npcs);
   const tip = document.body.appendChild(Object.assign(document.createElement("div"), { className: "insp-tip" }));
   const drawer = document.body.appendChild(Object.assign(document.createElement("aside"), { className: "insp-drawer" }));
@@ -209,7 +211,8 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
     if (selected.kind === "npc") {
       const n = selected.npc, p = n.getPosition(), st = n.getState(), act = n.getCurrentActivity(), bldg = n.getCurrentBuilding();
       const isDead = st === "DEAD";
-      const sig = `n:${n.id}:${st}:${act}:${bldg ?? ""}:${following ? 1 : 0}:${lastReply}:${p.x.toFixed(0)},${p.z.toFixed(0)}`;
+      const isControlled = getControlledNPC?.()?.id === n.id;
+      const sig = `n:${n.id}:${st}:${act}:${bldg ?? ""}:${following ? 1 : 0}:${isControlled ? 1 : 0}:${lastReply}:${p.x.toFixed(0)},${p.z.toFixed(0)}`;
       if (!force && sig === lastSig) return;
       lastSig = sig;
       const replyHtml = !isDead && lastReply
@@ -221,7 +224,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
           `<form class="insp-chat" style="display:flex;gap:6px;margin:8px 0">` +
           `<input type="text" placeholder="Ask ${n.name}..." maxlength="90" style="flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid rgba(107,68,42,0.45);background:rgba(255,248,236,0.9);color:#2c1810;font-size:12px"/>` +
           `<button class="insp-btn alt" type="submit" style="flex:0 0 auto;padding:6px 10px;font-size:11px">Ask</button></form>` +
-          `<div class="insp-acts"><button class="insp-btn" data-act="follow">${following ? "Unfollow" : "Follow"}</button><button class="insp-btn alt" data-act="talk">Greet</button></div>`;
+          `<div class="insp-acts"><button class="insp-btn" data-act="control">${isControlled ? "Release" : "Control"}</button><button class="insp-btn" data-act="follow">${following ? "Unfollow" : "Follow"}</button><button class="insp-btn alt" data-act="talk">Greet</button></div>`;
       body.innerHTML =
         `<div class="insp-head"><img class="insp-av" src="${n.getPortraitUrl()}" alt="${n.name}"/><div>` +
         `<div class="insp-name">${n.name}</div><div class="insp-tags"><span class="insp-tag red">${isDead ? "DECEASED" : st}</span><span class="insp-tag">${n.getZone()}</span></div></div>` +
@@ -301,6 +304,11 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
     if (el.dataset.npc) { const npc = npcs.find((n) => n.id === el.dataset.npc); if (npc) select({ kind: "npc", npc }); return; }
     const act = el.dataset.act;
     if (act === "close") select(null);
+    else if (act === "control" && selected?.kind === "npc") {
+      const next = getControlledNPC?.()?.id === selected.npc.id ? null : selected.npc;
+      onControlNPC?.(next);
+      renderDrawer(true);
+    }
     else if (act === "follow" && selected?.kind === "npc") {
       following = !following;
       if (following) focusOn(selected.npc.getPosition(), 5.5, 2.8);

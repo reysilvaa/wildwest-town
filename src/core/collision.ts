@@ -61,6 +61,31 @@ export class CollisionWorld {
     return bestY;
   }
 
+  private readonly wallRaycaster = new THREE.Raycaster();
+  private readonly wallOrigin = new THREE.Vector3();
+  private readonly wallDir = new THREE.Vector3();
+
+  /** BVH-accelerated horizontal wall check at chest height (no invisible AABB walls). */
+  public isWallBlocked(x: number, y: number, z: number, dx: number, dz: number, radius: number): boolean {
+    if (this.surfaceMeshes.length === 0) return false;
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-5) return false;
+    this.wallOrigin.set(x, y + 0.95, z);
+    this.wallDir.set(dx / len, 0, dz / len);
+    (this.wallRaycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true;
+    this.wallRaycaster.far = len + radius;
+    this.wallRaycaster.set(this.wallOrigin, this.wallDir);
+    const hits = this.wallRaycaster.intersectObjects(this.surfaceMeshes, true);
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i]!;
+      const obj = h.object;
+      if (!(obj as THREE.Mesh).isMesh || /wire|cable|line|rope|lantern/i.test(obj.name)) continue;
+      if (h.point.y > y + 1.45 || h.point.y < y + 0.25) continue;
+      if (!h.face || Math.abs(h.face.normal.y) < 0.55) return true;
+    }
+    return false;
+  }
+
   public addBox(box: THREE.Box3): void {
     this.staticBoxes.push(box);
   }

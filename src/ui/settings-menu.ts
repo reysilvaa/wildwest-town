@@ -137,8 +137,8 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
       id: "weather",
       label: "Weather",
       shortcut: "R",
-      getBadge: () => (currentCondition === "rain" ? "STORM" : "FAIR"),
-      getDesc: () => "Summon desert rainfall, street mud accumulation, and distant thunderclaps. [Shortcut: R]",
+      getBadge: () => (currentCondition === "rain" ? "STORM" : currentCondition === "dust" ? "DUST" : "FAIR"),
+      getDesc: () => "Cycle frontier weather: Clear, Rainstorm with thunder, or blinding Dust Storm. [Shortcut: R]",
       action: () => handlers.onToggleCondition(),
     },
     {
@@ -193,6 +193,40 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
       getBadge: () => "WASD + MOUSE",
       getDesc: () => "WASD to walk · Mouse to look · [L] or [Tab] to toggle this Settings menu.",
       action: toggleWasdGuide,
+    },
+    {
+      id: "ride-horse",
+      label: "Ride Horse",
+      shortcut: "",
+      getBadge: () => ((window as unknown as { __isRidingHorse?: () => boolean }).__isRidingHorse?.() ? "RIDING" : "MOUNT"),
+      getDesc: () => "Mount or dismount the nearest horse and ride around town with WASD + Shift.",
+      action: () => {
+        (window as unknown as { __toggleRideHorse?: () => void }).__toggleRideHorse?.();
+        toggleMenu(false);
+        renderRows();
+      },
+    },
+    {
+      id: "build-mode",
+      label: "Build Mode",
+      shortcut: "",
+      getBadge: () => "PROPS",
+      getDesc: () => "Select, move, rotate, scale, or place Western props in the town.",
+      action: () => {
+        toggleMenu(false);
+        (window as unknown as { __toggleBuildMode?: () => void }).__toggleBuildMode?.();
+      },
+    },
+    {
+      id: "photo-mode",
+      label: "Photo Mode",
+      shortcut: "",
+      getBadge: () => "CAMERA",
+      getDesc: () => "Hide HUD, apply 1885 sepia/noir filters, and capture a PNG snapshot.",
+      action: () => {
+        toggleMenu(false);
+        (window as unknown as { __togglePhotoMode?: () => void }).__togglePhotoMode?.();
+      },
     },
     {
       id: "walkthrough",

@@ -54,6 +54,7 @@ export function initWeather(
   let autoCycle = options.autoCycle ?? true;
   let cycleTimer = phaseForTime(timeOfDay) * CYCLE_DURATION;
   let rainBlend = condition === "rain" ? 1 : 0;
+  let dustBlend = condition === "dust" ? 1 : 0;
   let currentIndoorLight = 0;
   const nextRainDelay = (c: WeatherCondition) =>
     c === "rain" ? 25 + Math.random() * 35 : 40 + Math.random() * 65;
@@ -134,6 +135,18 @@ export function initWeather(
       hemiIntensity: 0.16,
       sunPos: new THREE.Vector3(-25, 35, 18),
       rainOpacity: 0.85,
+    },
+    dustStorm: {
+      bg: new THREE.Color(0xb8743c),
+      fog: new THREE.Color(0xb8743c),
+      fogDensity: 0.036,
+      sunColor: new THREE.Color(0xe6a15c),
+      sunIntensity: 1.35,
+      hemiSky: new THREE.Color(0xc48245),
+      hemiGround: new THREE.Color(0x5c3618),
+      hemiIntensity: 0.78,
+      sunPos: new THREE.Vector3(30, 28, -20),
+      rainOpacity: 0,
     },
   };
 
@@ -222,7 +235,9 @@ export function initWeather(
   }
 
   function toggleCondition() {
-    setCondition(condition === "clear" ? "rain" : "clear");
+    const order: WeatherCondition[] = ["clear", "rain", "dust"];
+    const next = order[(order.indexOf(condition) + 1) % order.length] ?? "clear";
+    setCondition(next);
   }
 
   function toggleAutoCycle() {
@@ -290,7 +305,9 @@ export function initWeather(
     }
 
     rainBlend += ((condition === "rain" ? 1 : 0) - rainBlend) * Math.min(1, 1.4 * dt);
+    dustBlend += ((condition === "dust" ? 1 : 0) - dustBlend) * Math.min(1, 1.4 * dt);
     const p = sampleTimeline(sunElev, rainBlend);
+    if (dustBlend > 0.005) lerpPreset(p, p, presets.dustStorm!, dustBlend);
 
     if (scene.background instanceof THREE.Color) scene.background.copy(p.bg);
     if (scene.fog && (scene.fog as THREE.FogExp2).color) {

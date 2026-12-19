@@ -22,7 +22,7 @@ interface TumbleweedEntity {
 export function initTumbleweeds(
   scene: THREE.Scene,
   options: TumbleweedOptions = {}
-): { update: (dt: number, buildingBoxes: THREE.Box3[]) => void } {
+): { update: (dt: number, buildingBoxes: THREE.Box3[], windMultiplier?: number) => void } {
   const { modelUrl = "tumbleweed", defaultDiameter = 0.8 } = options;
   const tumbleweeds: TumbleweedEntity[] = [];
 
@@ -55,14 +55,15 @@ export function initTumbleweeds(
     tumbleweeds.push(spawnTumbleweed(11, 28, -0.8, -5.6, baseRadius * 0.8, 2.0));
   });
 
-  function update(dt: number, buildingBoxes?: THREE.Box3[]): void {
+  function update(dt: number, buildingBoxes?: THREE.Box3[], windMultiplier = 1): void {
     const boxes = buildingBoxes && buildingBoxes.length > 0
       ? buildingBoxes
       : CollisionWorld.getInstance().getBoxes();
+    const wdt = dt * windMultiplier;
 
     tumbleweeds.forEach((tw) => {
-      let nextX = tw.x + tw.vx * dt;
-      let nextZ = tw.z + tw.vz * dt;
+      let nextX = tw.x + tw.vx * wdt;
+      let nextZ = tw.z + tw.vz * wdt;
 
       tw.vy -= 9.8 * dt;
       tw.y += tw.vy * dt;

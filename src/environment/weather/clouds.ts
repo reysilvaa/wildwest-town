@@ -10,7 +10,7 @@ export interface CloudOptions {
 
 interface CloudWeatherState {
   timeOfDay?: "day" | "sunset" | "night";
-  condition?: "clear" | "rain";
+  condition?: "clear" | "rain" | "dust";
 }
 
 export interface CloudSystem {

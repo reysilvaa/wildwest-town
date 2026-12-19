@@ -4,8 +4,9 @@ import { CollisionWorld } from "@/core/collision.js";
 import { CrowdWorld } from "@/core/crowd.js";
 import { initRagdollPhysics } from "@/core/ragdoll.js";
 import { initAudio } from "@/core/audio.js";
-import { initAudioUI } from "@/control/audio-ui.js";
+import { initAudioUI } from "@/ui/audio-toggle.js";
 import { isTypingTarget } from "@/control/keyboard.js";
+import { initNPCControl } from "@/control/npc.js";
 import { initCameraController } from "@/control/camera.js";
 import { initDesertGround } from "@/environment/terrain/ground.js";
 import { loadWorld } from "@/environment/world/town.js";
@@ -25,6 +26,8 @@ import { initInspector } from "@/ui/inspector.js";
 import { initMobileExperience } from "@/ui/mobile.js";
 import { QUALITY } from "@/core/quality.js";
 import { initOnboarding } from "@/ui/onboarding.js";
+import { initPhotoMode } from "@/ui/photo-mode.js";
+import { initPropPlacer } from "@/ui/build-mode.js";
 
 const { scene, camera, renderer, controls, sunLight, hemiLight, render, setPostProcessing } = initScene();
 const cameraController = initCameraController(camera, controls);
@@ -90,7 +93,10 @@ initMobileExperience();
 
 const npcs = spawnTownNPCs(scene, buildingBoxes, camera, world.getBuildings);
 const bubbleChat = initBubbleChat({ camera, headOffsetY: 1.45 });
-const buildingPanels = initBuildingPanels(world.getBuildings);
+const buildingPanels = initBuildingPanels(world.getBuildings, (b) => {
+  const camPos = b.entryPos.clone().add(new THREE.Vector3(7.5, 4.2, 7.5));
+  controls.setLookAt(camPos.x, camPos.y, camPos.z, b.entryPos.x, b.entryPos.y + 1.8, b.entryPos.z, true);
+});
 const conversations = initConversationManager(
   npcs,
   bubbleChat,
@@ -98,9 +104,26 @@ const conversations = initConversationManager(
   (pos) => {
     audio.playGunshot();
     setTimeout(() => particles.spawnBloodPool(pos.x, pos.y, pos.z), 450);
+  },
+  () => {
+    const ws = weather.getState();
+    return { timeOfDay: ws.timeOfDay, weather: ws.condition };
   }
 );
+const photoMode = initPhotoMode(renderer.domElement, () => render(0));
+const propPlacer = initPropPlacer(scene, camera, renderer.domElement);
 const onboarding = initOnboarding({ camera, controls, npcs, getBuildings: world.getBuildings, bubbleChat });
+const npcControl = initNPCControl({
+  controls,
+  npcs,
+  onGunshot: (pos) => {
+    audio.playGunshot();
+    if (pos) setTimeout(() => particles.spawnBloodPool(pos.x, pos.y, pos.z), 450);
+  },
+  onFootstep: (dist) => audio.updateFootsteps(dist),
+  onDust: particles.spawnHoofDust,
+});
+
 const inspector = initInspector({
   scene,
   camera,
@@ -111,16 +134,21 @@ const inspector = initInspector({
   getBuildings: world.getBuildings,
   getSaloonState: audio.getSaloonState,
   onNextSaloonTrack: audio.nextSaloonTrack,
+  onControlNPC: npcControl.setTarget,
+  getControlledNPC: npcControl.getTarget,
   onTalk: (npc) => {
     const partner = npcs.find((n) => n.id !== npc.id && n.model?.root.visible);
     if (partner) conversations.triggerPairConversation(npc, partner);
   },
   onAskNPC: async (npc, message) => {
+    const ws = weather.getState();
     const reply = await requestAIDialogue({
       speaker: npc.name,
       listener: "Stranger",
       location: npc.getCurrentActivity(),
       previousLine: message,
+      timeOfDay: ws.timeOfDay,
+      weather: ws.condition,
     });
     bubbleChat.showBubble(npc.id, npc.name, reply, () => npc.getPosition(), 6.0);
     return reply;
@@ -130,6 +158,10 @@ const inspector = initInspector({
 let inspectIdx = 0;
 Object.assign(window, {
   __npcs: npcs,
+  __toggleRideHorse: () => horses.togglePlayerMount(controls.target),
+  __isRidingHorse: () => Boolean(horses.getPlayerHorsePose()),
+  __toggleBuildMode: () => propPlacer.toggle(),
+  __togglePhotoMode: () => photoMode.toggle(),
   inspectNPC: (i?: number) => inspector.inspectNPCByIndex(typeof i === "number" ? i : inspectIdx++),
   triggerConversation: (i = 0, j = 1) => {
     if (npcs[i] && npcs[j]) conversations.triggerPairConversation(npcs[i]!, npcs[j]!);
@@ -176,7 +208,24 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.1);
   const wState = weather.getState();
 
-  cameraController.update(dt);
+  const mountedHorse = horses.getPlayerHorsePose();
+  if (npcControl.update(dt)) {
+    // Handled by npcControl
+  } else if (!mountedHorse) {
+    cameraController.update(dt);
+  } else {
+    const backX = mountedHorse.position.x - Math.sin(mountedHorse.rotationY) * 6.5;
+    const backZ = mountedHorse.position.z - Math.cos(mountedHorse.rotationY) * 6.5;
+    controls.setLookAt(
+      backX,
+      mountedHorse.position.y + 3.4,
+      backZ,
+      mountedHorse.position.x,
+      mountedHorse.position.y + 1.5,
+      mountedHorse.position.z,
+      false
+    );
+  }
   ground.update(dt, wState.condition === "rain");
   world.update(dt);
   weather.update(dt);
@@ -241,8 +290,9 @@ function animate() {
   conversations.update(dt, wState.timeOfDay === "day" && wState.condition === "clear");
   bubbleChat.update(camera, dt);
   buildingPanels.update(camera);
+  propPlacer.update();
   inspector.update(dt);
-  tumbleweeds.update(dt, buildingBoxes);
+  tumbleweeds.update(dt, buildingBoxes, wState.condition === "dust" ? 2.4 : 1);
   hawks.update(dt);
   particles.update(dt, nightLevel);
   clouds.update(dt, wState);
