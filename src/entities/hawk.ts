@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { QUALITY } from "@/core/quality.js";
+import { BaseWorldSystem } from "@/core/system.js";
 
 interface Hawk {
   root: THREE.Group;
@@ -15,10 +16,11 @@ interface Hawk {
 }
 
 /** Lightweight circling desert hawks soaring high above the Wild West town. */
-export class HawkSystem {
+export class HawkSystem extends BaseWorldSystem {
   private readonly hawks: Hawk[] = [];
 
   constructor(scene: THREE.Scene) {
+    super();
     const count = QUALITY.tier === "low" ? 2 : 3;
     const mat = new THREE.MeshBasicMaterial({ color: 0x261d17, side: THREE.DoubleSide });
     const wingGeo = new THREE.BufferGeometry();

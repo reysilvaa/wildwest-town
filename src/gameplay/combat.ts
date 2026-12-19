@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
+import { COMBAT_CONFIG } from "@/constants/game.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 
 export class CombatSystem {
@@ -9,8 +10,8 @@ export class CombatSystem {
   private readonly to = new THREE.Vector3();
 
   constructor(
-    private readonly range = 18,
-    private readonly coneDot = 0.72
+    private readonly range: number = COMBAT_CONFIG.RANGE,
+    private readonly coneDot: number = COMBAT_CONFIG.CONE_DOT
   ) {}
 
   /** Fires a world-space cone shot from any NPC (on foot or horseback) against all living NPCs. */
@@ -41,9 +42,9 @@ export class CombatSystem {
 
     if (hitNpc) {
       hitNpc.model!.root.getWorldPosition(this.targetPos);
-      hitNpc.knockdown(6.5, this.fwd.clone());
-      const bx = this.targetPos.x + this.fwd.x * 0.9;
-      const bz = this.targetPos.z + this.fwd.z * 0.9;
+      hitNpc.knockdown(COMBAT_CONFIG.KNOCKDOWN_DURATION, this.fwd.clone());
+      const bx = this.targetPos.x + this.fwd.x * COMBAT_CONFIG.BLOOD_OFFSET;
+      const bz = this.targetPos.z + this.fwd.z * COMBAT_CONFIG.BLOOD_OFFSET;
       onGunshot({ x: bx, y: getGroundHeightOnly(bx, bz), z: bz });
     } else {
       onGunshot();

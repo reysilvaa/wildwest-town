@@ -2,15 +2,10 @@ import type * as THREE from "three";
 import type { AudioSystem } from "@/core/audio.js";
 import type { InteractiveBuilding } from "@/environment/world/town.js";
 import type { NPCController } from "@/entities/npc/controller.js";
-
-const DEFAULT_WINDMILLS: readonly [number, number][] = [
-  [3.5, -23.0],
-  [40.5, 34.0],
-  [-27.5, 54.0],
-];
+import { SPATIAL_AUDIO_CONFIG } from "@/constants/game.js";
 
 export class SpatialAudioSystem {
-  constructor(private readonly windmills: readonly [number, number][] = DEFAULT_WINDMILLS) {}
+  constructor(private readonly windmills: readonly [number, number][] = SPATIAL_AUDIO_CONFIG.WINDMILLS) {}
 
   /** Updates proximity-based spatial ambience (saloon, windmills, crowd chatter, footsteps). */
   public update(
@@ -45,8 +40,8 @@ export class SpatialAudioSystem {
       if (!n?.model?.root.visible) continue;
       const p = n.getPosition();
       const minSq = Math.min(cameraPos.distanceToSquared(p), controlsTarget.distanceToSquared(p));
-      if (minSq < 784) nearbyNPCs++;
-      if (n.getState() === "WALK" && minSq < 484) {
+      if (minSq < SPATIAL_AUDIO_CONFIG.CROWD_RADIUS_SQ) nearbyNPCs++;
+      if (n.getState() === "WALK" && minSq < SPATIAL_AUDIO_CONFIG.FOOTSTEP_RADIUS_SQ) {
         const d = Math.sqrt(minSq);
         if (d < closestWalkingDist) closestWalkingDist = d;
       }

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import CameraControls from "camera-controls";
 import type { TownCameraControls } from "@/core/scene.js";
 import { isPressed } from "@/control/keyboard.js";
+import { BaseWorldSystem } from "@/core/system.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 
 export interface CameraControllerOptions {
@@ -10,7 +11,7 @@ export interface CameraControllerOptions {
   minHeightOffset?: number;
 }
 
-export class CameraController {
+export class CameraController extends BaseWorldSystem {
   private readonly speed: number;
   private readonly sprintMultiplier: number;
   private readonly minHeightOffset: number;
@@ -24,6 +25,7 @@ export class CameraController {
     private readonly controls: TownCameraControls,
     options: CameraControllerOptions = {}
   ) {
+    super();
     this.speed = options.speed ?? 12;
     this.sprintMultiplier = options.sprintMultiplier ?? 2.2;
     this.minHeightOffset = options.minHeightOffset ?? 1.2;

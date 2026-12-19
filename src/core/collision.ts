@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { WORLD_BOUNDS } from "@/constants/game.js";
 
 export function isIgnoredCollisionMesh(obj: THREE.Object3D): boolean {
   const m = obj as THREE.Mesh;
@@ -104,8 +105,8 @@ export class CollisionWorld {
     radius: number,
     isEntityBlocked?: (cx: number, cz: number) => boolean
   ): { x: number; z: number } {
-    const candX = THREE.MathUtils.clamp(x + dx, -58, 58);
-    const candZ = THREE.MathUtils.clamp(z + dz, -58, 58);
+    const candX = THREE.MathUtils.clamp(x + dx, WORLD_BOUNDS.MIN, WORLD_BOUNDS.MAX);
+    const candZ = THREE.MathUtils.clamp(z + dz, WORLD_BOUNDS.MIN, WORLD_BOUNDS.MAX);
     const nx = !this.isWallBlocked(x, y, z, dx, 0, radius) && !isEntityBlocked?.(candX, z) ? candX : x;
     const nz = !this.isWallBlocked(nx, y, z, 0, dz, radius) && !isEntityBlocked?.(nx, candZ) ? candZ : z;
     return { x: nx, z: nz };

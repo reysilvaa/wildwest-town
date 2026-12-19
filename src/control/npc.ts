@@ -1,9 +1,8 @@
 import * as THREE from "three";
 import { isPressed } from "@/control/keyboard.js";
-import { CollisionWorld } from "@/core/collision.js";
 import { CrowdWorld } from "@/core/crowd.js";
-import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 import { CombatSystem } from "@/gameplay/combat.js";
+import { AimWalkMovement, BaseMovement, RunMovement, WalkMovement, type LocomotionMode } from "@/gameplay/locomotion.js";
 import type { TownCameraControls } from "@/core/scene.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import type { NPCModel } from "@/entities/npc/modular.js";
@@ -22,12 +21,15 @@ export interface NPCControlOptions {
 
 export class NPCControl {
   private target: NPCController | null = null;
-  private curSpeed = 0;
-  private activeLocomotion: "Idle" | "Walk" | "Run" = "Idle";
+  private activeLocomotion: LocomotionMode = "Idle";
   private aiming = false;
   private dustTimer = 0;
   private leanAngle = 0;
 
+  private readonly walkMove = new WalkMovement();
+  private readonly runMove = new RunMovement();
+  private readonly aimMove = new AimWalkMovement();
+  private activeMover: BaseMovement = this.walkMove;
   private readonly combat = new CombatSystem();
   private readonly camPos = new THREE.Vector3();
   private readonly camLook = new THREE.Vector3();
@@ -70,7 +72,9 @@ export class NPCControl {
       if (this.opts.getMountedHorsePose?.()) this.opts.onToggleMount?.(this.target.getPosition());
     }
     this.target = npc;
-    this.curSpeed = 0;
+    this.walkMove.reset();
+    this.runMove.reset();
+    this.aimMove.reset();
     this.activeLocomotion = "Idle";
     this.aiming = false;
     this.leanAngle = 0;
@@ -153,17 +157,22 @@ export class NPCControl {
 
     const fwd = (isPressed("w") || isPressed("arrowup") ? 1 : 0) - (isPressed("s") || isPressed("arrowdown") ? 1 : 0);
     const turn = (isPressed("a") || isPressed("arrowleft") ? 1 : 0) - (isPressed("d") || isPressed("arrowright") ? 1 : 0);
-    const sprinting = isPressed("shift") && !this.aiming;
+    const sprinting = isPressed("shift") && !this.aiming && fwd > 0;
 
-    if (turn !== 0) root.rotation.y += turn * (this.aiming ? 1.8 : 2.5) * dt;
-    const targetSpd = fwd === 0 ? 0 : (this.aiming ? 1.5 : sprinting ? 4.6 : 2.4) * fwd;
-    this.curSpeed += (targetSpd - this.curSpeed) * Math.min(1, 8.5 * dt);
-    const absSpd = Math.abs(this.curSpeed);
+    // Polymorphic movement strategy (WalkMovement / RunMovement / AimWalkMovement)
+    const nextMover: BaseMovement = this.aiming ? this.aimMove : sprinting ? this.runMove : this.walkMove;
+    if (nextMover !== this.activeMover) {
+      nextMover.syncSpeed(this.activeMover.getSpeed());
+      this.activeMover = nextMover;
+    }
+
+    const res = this.activeMover.step(root.position, root.rotation.y, fwd, turn, dt, this.isEntityBlocked);
+    root.rotation.y = res.rotY;
 
     const walkClip = model.animations.get("Walk");
     const runClip = model.animations.get("Run") ?? walkClip;
     const idleClip = model.animations.get("Idle");
-    const switchAnim = (next: "Idle" | "Walk" | "Run", speedScale = 1) => {
+    const switchAnim = (next: LocomotionMode, speedScale = 1) => {
       const clips = { Idle: idleClip, Walk: walkClip, Run: runClip };
       const clip = clips[next];
       if (!clip) return;
@@ -177,33 +186,22 @@ export class NPCControl {
       }
     };
 
-    if (absSpd > 0.08) {
-      const dx = Math.sin(root.rotation.y) * this.curSpeed * dt;
-      const dz = Math.cos(root.rotation.y) * this.curSpeed * dt;
-      const col = CollisionWorld.getInstance();
-      const px = root.position.x, py = root.position.y, pz = root.position.z;
-      const { x: nx, z: nz } = col.moveWithSlide(px, py, pz, dx, dz, 0.35, this.isEntityBlocked);
-      const ny = col.getExactSurfaceHeight(nx, nz, py, getGroundHeightOnly(nx, nz));
-      const mode = sprinting && fwd > 0 ? "Run" : "Walk";
-      this.target.teleport(nx, ny, nz);
+    this.leanAngle += (res.leanAngle - this.leanAngle) * Math.min(1, 8.5 * dt);
+    root.rotation.x = this.leanAngle;
 
-      this.leanAngle += ((mode === "Run" ? 0.16 : 0) - this.leanAngle) * Math.min(1, 8 * dt);
-      root.rotation.x = this.leanAngle;
-
+    if (res.moved) {
+      this.target.teleport(res.x, res.y, res.z);
       this.opts.onFootstep?.(1.0);
-      if (sprinting && this.opts.onDust) {
+      if (res.mode === "Run" && this.opts.onDust) {
         this.dustTimer -= dt;
         if (this.dustTimer <= 0) {
           this.dustTimer = 0.16;
-          this.opts.onDust(nx, ny, nz, 0.65);
+          this.opts.onDust(res.x, res.y, res.z, 0.65);
         }
       }
-      const scale = mode === "Run" ? Math.max(1.25, absSpd / 2.8) : Math.max(0.45, absSpd / 2.2) * (this.curSpeed < 0 ? -0.85 : 1);
-      switchAnim(mode, scale);
-    } else {
-      this.leanAngle += (0 - this.leanAngle) * Math.min(1, 10 * dt);
-      root.rotation.x = this.leanAngle;
-      if (this.activeLocomotion !== "Idle") switchAnim("Idle", 1);
+      switchAnim(res.mode, res.animScale);
+    } else if (this.activeLocomotion !== "Idle") {
+      switchAnim("Idle", 1);
     }
 
     const sinR = Math.sin(root.rotation.y), cosR = Math.cos(root.rotation.y);

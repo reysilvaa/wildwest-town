@@ -17,6 +17,7 @@ import {
   Vector4 as QVector4,
 } from "three.quarks";
 import { QUALITY } from "@/core/quality.js";
+import { BaseWorldSystem } from "@/core/system.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 
 export interface ParticleEffects {
@@ -72,7 +73,7 @@ interface HoofSprite {
   maxScale: number;
 }
 
-export class ParticleEffectsSystem implements ParticleEffects {
+export class ParticleEffectsSystem extends BaseWorldSystem implements ParticleEffects {
   private readonly batchRenderer = new BatchedRenderer();
   private readonly campFire: ParticleSystem;
   private readonly campLight: THREE.PointLight;
@@ -84,6 +85,7 @@ export class ParticleEffectsSystem implements ParticleEffects {
   private fireTime = 0;
 
   constructor(private readonly scene: THREE.Scene) {
+    super();
     scene.add(this.batchRenderer);
 
     const dustCanvas = document.createElement("canvas");

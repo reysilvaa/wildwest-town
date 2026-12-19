@@ -2,18 +2,13 @@ import * as THREE from "three";
 import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 import { isTypingTarget } from "@/control/keyboard.js";
+import { BaseUIOverlay } from "@/ui/overlay.js";
+import { BUILD_MODE_CONFIG, WORLD_BOUNDS } from "@/constants/game.js";
+import type { PropKey, SavedProp } from "@/types/game.js";
 
-const STORAGE_KEY = "wildwest_placed_props_v1";
-const PROP_KEYS = ["barrel", "crates", "bench", "cart", "fence", "hitching_post"] as const;
-type PropKey = (typeof PROP_KEYS)[number];
-interface SavedProp { kind: PropKey; x: number; y: number; z: number; rotY: number; scale?: number; }
+const { STORAGE_KEY, PROP_KEYS, PROP_HEIGHTS } = BUILD_MODE_CONFIG;
 
-const PROP_HEIGHTS: Record<PropKey, number> = {
-  barrel: 0.9, crates: 1.0, bench: 0.85, cart: 1.8, fence: 1.1, hitching_post: 1.2,
-};
-
-export class BuildMode {
-  private active = false;
+export class BuildMode extends BaseUIOverlay {
   private placingKind: PropKey | null = null;
   private movingSelected = false;
   private rotY = 0;
@@ -34,7 +29,6 @@ export class BuildMode {
   private readonly proj = new THREE.Vector3();
   private readonly selBox = new THREE.Box3();
 
-  private readonly topBar: HTMLDivElement;
   private readonly gizmoBar: HTMLDivElement;
   private readonly bottomBar: HTMLDivElement;
   private readonly selectBtn: HTMLButtonElement;
@@ -46,36 +40,33 @@ export class BuildMode {
     private readonly camera: THREE.PerspectiveCamera,
     private readonly domElement: HTMLElement
   ) {
+    super("fixed top-3 left-1/2 -translate-x-1/2 hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-950/85 border border-amber-500/50 shadow-lg z-[11500] backdrop-blur-sm");
     this.root.name = "player-placed-props";
     scene.add(this.root);
     this.restoreSaved();
 
-    this.topBar = document.createElement("div");
-    this.topBar.className =
-      "fixed top-3 left-1/2 -translate-x-1/2 hidden items-center gap-1.5 px-3 py-1.5 rounded-full bg-stone-950/85 border border-amber-500/50 shadow-lg z-[11500] backdrop-blur-sm";
-    this.selectBtn = this.mkBtn("SELECT", () => { this.exitPlacing(); this.clearSelection(); });
-    this.topBar.append(
+    this.selectBtn = this.makeButton("SELECT", () => { this.exitPlacing(); this.clearSelection(); });
+    this.container.append(
       this.selectBtn,
-      this.mkBtn("UNDO [Z]", () => this.undo()),
-      this.mkBtn("CLEAR", () => this.clearAll()),
-      this.mkBtn("DONE [B]", () => this.toggle(false), "bg-amber-700/60")
+      this.makeButton("UNDO [Z]", () => this.undo()),
+      this.makeButton("CLEAR", () => this.clearAll()),
+      this.makeButton("DONE [B]", () => this.toggle(false), "bg-amber-700/60")
     );
-    document.body.appendChild(this.topBar);
 
     this.gizmoBar = document.createElement("div");
     this.gizmoBar.className =
       "fixed hidden items-center gap-1 px-2 py-1 rounded-full bg-stone-950/90 border border-white/60 shadow-xl z-[11600] -translate-x-1/2 -translate-y-full pointer-events-auto";
-    this.moveBtn = this.mkBtn("MOVE", () => {
+    this.moveBtn = this.makeButton("MOVE", () => {
       this.movingSelected = !this.movingSelected;
       this.moveBtn.classList.toggle("bg-amber-600/60", this.movingSelected);
     });
     this.gizmoBar.append(
       this.moveBtn,
-      this.mkBtn("↺", () => this.applyTransform(0, -Math.PI / 4)),
-      this.mkBtn("↻", () => this.applyTransform(0, Math.PI / 4)),
-      this.mkBtn("−", () => this.applyTransform(-1, 0)),
-      this.mkBtn("+", () => this.applyTransform(1, 0)),
-      this.mkBtn("✕", () => this.deleteSelected(), "bg-red-900/70 hover:bg-red-700/80")
+      this.makeButton("↺", () => this.applyTransform(0, -Math.PI / 4)),
+      this.makeButton("↻", () => this.applyTransform(0, Math.PI / 4)),
+      this.makeButton("−", () => this.applyTransform(-1, 0)),
+      this.makeButton("+", () => this.applyTransform(1, 0)),
+      this.makeButton("✕", () => this.deleteSelected(), "bg-red-900/70 hover:bg-red-700/80")
     );
     document.body.appendChild(this.gizmoBar);
 
@@ -83,7 +74,7 @@ export class BuildMode {
     this.bottomBar.className =
       "fixed bottom-4 left-1/2 -translate-x-1/2 hidden items-center gap-2 px-3 py-2 rounded-xl bg-stone-950/85 border border-amber-500/50 shadow-2xl z-[11500] backdrop-blur-sm";
     this.catalogBtns = PROP_KEYS.map((k, i) =>
-      this.mkBtn(k.replace("_", " ").toUpperCase(), () => void this.startPlacing(k, i), "px-3 py-2")
+      this.makeButton(k.replace("_", " ").toUpperCase(), () => void this.startPlacing(k, i), "px-3 py-2")
     );
     this.bottomBar.append(...this.catalogBtns);
     document.body.appendChild(this.bottomBar);
@@ -92,15 +83,6 @@ export class BuildMode {
     domElement.addEventListener("pointerdown", this.onPointerDown);
     domElement.addEventListener("pointerup", this.onPointerUp);
     window.addEventListener("keydown", this.onKeyDown);
-  }
-
-  private mkBtn(label: string, onClick: () => void, cls = ""): HTMLButtonElement {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = label;
-    b.className = `cursor-pointer px-2.5 py-1 rounded border border-amber-500/40 bg-stone-900/80 hover:bg-amber-600/50 text-amber-100 text-xs font-semibold ${cls}`;
-    b.addEventListener("click", (e) => { e.stopPropagation(); onClick(); });
-    return b;
   }
 
   private loadTemplate(kind: PropKey): Promise<THREE.Object3D | null> {
@@ -256,8 +238,8 @@ export class BuildMode {
   private raycastGround(x: number, y: number): { x: number; y: number; z: number } | null {
     this.setNdc(x, y);
     if (!this.raycaster.ray.intersectPlane(this.plane, this.hit)) return null;
-    const cx = THREE.MathUtils.clamp(this.hit.x, -55, 55);
-    const cz = THREE.MathUtils.clamp(this.hit.z, -55, 55);
+    const cx = THREE.MathUtils.clamp(this.hit.x, WORLD_BOUNDS.BUILD_MIN, WORLD_BOUNDS.BUILD_MAX);
+    const cz = THREE.MathUtils.clamp(this.hit.z, WORLD_BOUNDS.BUILD_MIN, WORLD_BOUNDS.BUILD_MAX);
     return { x: cx, y: getGroundHeightOnly(cx, cz), z: cz };
   }
 
@@ -336,14 +318,9 @@ export class BuildMode {
     else if (this.active && k === "z") this.undo();
   };
 
-  public toggle(force?: boolean): void {
-    const next = typeof force === "boolean" ? force : !this.active;
-    if (next === this.active) return;
-    this.active = next;
-    this.topBar.classList.toggle("hidden", !this.active);
-    this.topBar.classList.toggle("flex", this.active);
-    this.bottomBar.classList.toggle("hidden", !this.active);
-    this.bottomBar.classList.toggle("flex", this.active);
+  protected override onToggle(active: boolean): void {
+    this.bottomBar.classList.toggle("hidden", !active);
+    this.bottomBar.classList.toggle("flex", active);
     this.exitPlacing();
     this.clearSelection();
   }
@@ -359,8 +336,6 @@ export class BuildMode {
       this.gizmoBar.style.top = `${(-this.proj.y * 0.5 + 0.5) * window.innerHeight}px`;
     }
   }
-
-  public isActive = (): boolean => this.active;
 }
 
 export const initPropPlacer = (scene: THREE.Scene, camera: THREE.PerspectiveCamera, domElement: HTMLElement): BuildMode =>

@@ -1,6 +1,7 @@
 import type { NPCController } from "@/entities/npc/npc.js";
 import type { BubbleChatSystem } from "@/ui/bubble-chat.js";
 import { CrowdWorld } from "@/core/crowd.js";
+import { BaseWorldSystem } from "@/core/system.js";
 import { requestAIDialogue } from "@/services/ai-dialogue.js";
 
 export interface ConversationManager {
@@ -17,7 +18,7 @@ interface ActiveDialogue {
   lineA: string;
 }
 
-export class ConversationSystem implements ConversationManager {
+export class ConversationSystem extends BaseWorldSystem implements ConversationManager {
   private activeDialogue: ActiveDialogue | null = null;
   private checkTimer = 3.0;
   private readonly pairCooldowns = new Map<string, number>();
@@ -30,7 +31,9 @@ export class ConversationSystem implements ConversationManager {
     private readonly onStandoff?: () => void,
     private readonly onGunshot?: (loserPos: { x: number; y: number; z: number }) => void,
     private readonly getEnv?: () => { timeOfDay: "day" | "sunset" | "night"; weather: "clear" | "rain" | "dust" }
-  ) {}
+  ) {
+    super();
+  }
 
   private getPairKey(a: NPCController, b: NPCController): string {
     return [a.id, b.id].sort().join("<->");

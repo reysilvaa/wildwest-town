@@ -4,8 +4,6 @@ import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 import { CollisionWorld } from "@/core/collision.js";
 import { CrowdWorld } from "@/core/crowd.js";
 import { createNPCRagdoll, type NPCRagdoll } from "@/core/ragdoll.js";
-import { aimBoneLocal } from "@/core/rig.js";
-import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
 import { triggerBuildingDoor, type InteractiveBuilding } from "@/environment/world/town.js";
 import { applyLanternArmPose } from "@/entities/npc/lantern.js";
 import { IS_MOBILE } from "@/ui/mobile.js";
@@ -74,18 +72,7 @@ export interface NPCController {
   isPaused: () => boolean;
 }
 
-let sharedAnimCachePromise: Promise<Map<string, THREE.AnimationClip[]>> | null = null;
-
-const SKIP_TRACK = /hand|thumb|index|middle|ring|pinky|forearm[12]|\.00[123]/i;
-function filterTracks(clip: THREE.AnimationClip): THREE.AnimationClip {
-  const cloned = clip.clone();
-  cloned.tracks = cloned.tracks.filter((t) =>
-    !SKIP_TRACK.test(t.name) &&
-    (t.name.endsWith(".quaternion") || t.name.endsWith(".rotation") ||
-      (/hips/i.test(t.name) && (t.name.endsWith(".position") || t.name.endsWith(".translation"))))
-  );
-  return cloned;
-}
+import { applyNPCStandoffPose, getSharedNPCAnimations } from "@/entities/npc/animations.js";
 
 interface NPCDataPayload {
   activities?: { name: string; description: string; spot: [number, number, number]; facingAngle: number; duration: number; zone?: NPCZone }[];
@@ -105,39 +92,6 @@ function loadNPCData(url: string): Promise<NPCDataPayload | null> {
     npcDataCache.set(url, promise);
   }
   return promise;
-}
-
-async function getSharedNPCAnimations(): Promise<Map<string, THREE.AnimationClip[]>> {
-  if (sharedAnimCachePromise) return sharedAnimCachePromise;
-
-  sharedAnimCachePromise = (async () => {
-    const { animations } = await getModelsManifest();
-    const map = new Map<string, THREE.AnimationClip[]>([["Idle", []], ["Walk", []], ["Wave", []]]);
-    const groups: Array<[string, string[]]> = [
-      ["Idle", Object.entries(animations.npc).filter(([k]) => k.startsWith("idle")).map(([, u]) => u)],
-      ["Walk", Object.entries(animations.npc).filter(([k]) => k.startsWith("walk")).map(([, u]) => u)],
-      ["Wave", Object.entries(animations.npc).filter(([k]) => k.startsWith("wave")).map(([, u]) => u)],
-    ];
-
-    await Promise.all(
-      groups.flatMap(([groupName, urls]) =>
-        urls.map((url) =>
-          loadGLTF(url)
-            .then((gltf) => {
-              const clip = gltf.animations?.[0];
-              if (clip) {
-                clip.name = groupName;
-                map.get(groupName)!.push(filterTracks(clip));
-              }
-            })
-            .catch(() => null)
-        )
-      )
-    );
-    return map;
-  })();
-
-  return sharedAnimCachePromise;
 }
 
 export class NPC implements NPCController {
@@ -758,23 +712,7 @@ export class NPC implements NPCController {
   }
 
   private applyStandoffPose(): void {
-    if (!this.model) return;
-    const r = this.model.root;
-    const rArm = r.getObjectByName("RightArm_039") ?? undefined;
-    const rFore = r.getObjectByName("RightForeArm_040") ?? undefined;
-    const rHand = r.getObjectByName("RightHand_043") ?? undefined;
-    const lArm = r.getObjectByName("LeftArm_013") ?? undefined;
-    const lFore = r.getObjectByName("LeftForeArm_014") ?? undefined;
-
-    if (this.standoffPose === "ready") {
-      aimBoneLocal(r, rArm, rFore, -0.32, -0.88, -0.18);
-      aimBoneLocal(r, rFore, rHand, -0.12, -0.45, 0.88);
-      aimBoneLocal(r, lArm, lFore, 0.35, -0.92, 0.12);
-    } else if (this.standoffPose === "draw") {
-      aimBoneLocal(r, rArm, rFore, -0.05, 0.04, 1.0);
-      aimBoneLocal(r, rFore, rHand, -0.02, 0.02, 1.0);
-      aimBoneLocal(r, lArm, lFore, 0.38, -0.88, -0.15);
-    }
+    if (this.model) applyNPCStandoffPose(this.model.root, this.standoffPose);
   }
 
   public setStandoffPose(mode: "none" | "ready" | "draw"): void {

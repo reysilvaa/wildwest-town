@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { initSunMoon, type SunMoonSystem, type TimeOfDay, type WeatherCondition } from "@/environment/weather/sun-moon.js";
 import { initRain, type RainSystem } from "@/environment/weather/rain.js";
-import { initSettingsMenu, type SettingsMenu } from "@/ui/settings-menu.js";
+import { initSettingsMenu, type SettingsMenu } from "@/ui/settings.js";
+import { BaseWorldSystem } from "@/core/system.js";
 
 export interface WeatherOptions {
   initialTime?: TimeOfDay;
@@ -44,7 +45,7 @@ const CYCLE_DURATION = 360;
 const phaseForTime = (t: TimeOfDay) => (t === "day" ? 0.25 : t === "sunset" ? 0.48 : 0.75);
 const nextRainDelay = (c: WeatherCondition) => (c === "rain" ? 25 + Math.random() * 35 : 40 + Math.random() * 65);
 
-export class WeatherController implements WeatherSystem {
+export class WeatherController extends BaseWorldSystem implements WeatherSystem {
   private timeOfDay: TimeOfDay;
   private condition: WeatherCondition;
   private autoCycle: boolean;
@@ -81,6 +82,7 @@ export class WeatherController implements WeatherSystem {
     private readonly hemiLight: THREE.HemisphereLight,
     private readonly options: WeatherOptions = {}
   ) {
+    super();
     this.timeOfDay = options.initialTime ?? "day";
     this.condition = options.initialCondition ?? "clear";
     this.autoCycle = options.autoCycle ?? true;

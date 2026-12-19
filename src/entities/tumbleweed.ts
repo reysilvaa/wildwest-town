@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { CollisionWorld } from "@/core/collision.js";
+import { BaseWorldSystem } from "@/core/system.js";
 import { loadGLTF, resolveAssetUrl } from "@/environment/assets.js";
 
 export interface TumbleweedOptions {
@@ -19,10 +20,11 @@ interface TumbleweedEntity {
   bounce: number;
 }
 
-export class TumbleweedSystem {
+export class TumbleweedSystem extends BaseWorldSystem {
   private readonly tumbleweeds: TumbleweedEntity[] = [];
 
   constructor(scene: THREE.Scene, options: TumbleweedOptions = {}) {
+    super();
     const { modelUrl = "tumbleweed", defaultDiameter = 0.8 } = options;
     resolveAssetUrl(modelUrl)
       .then(loadGLTF)

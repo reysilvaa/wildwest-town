@@ -2,11 +2,12 @@ import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
-import { assembleModularCharacter, getRandomHatUrl } from "@/entities/npc/modular.js";
 import { CollisionWorld } from "@/core/collision.js";
-import { createNPCRagdoll, type NPCRagdoll } from "@/core/ragdoll.js";
+import { type NPCRagdoll } from "@/core/ragdoll.js";
 import { isPressed } from "@/control/keyboard.js";
 import { CrowdWorld } from "@/core/crowd.js";
+import { HorseGallopMovement, HorseTrotMovement, type BaseMovement } from "@/gameplay/locomotion.js";
+import { attachHorseRider, ejectRiderRagdoll, syncRiderToSaddle } from "@/entities/horse/rider.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import type { NPCModel } from "@/entities/npc/modular.js";
 import { QUALITY } from "@/core/quality.js";
@@ -75,42 +76,6 @@ export interface HorseSystem {
 }
 
 const RIDER_NAMES = ["Marshal Vance", "Ranger Cole", "Scout Boone", "Sheriff Garrett", "Deputy Harlan"];
-
-const _saddlePos = new THREE.Vector3();
-
-async function attachRider(
-  horseRoot: THREE.Group,
-  charIndex: number,
-  rideClip: THREE.AnimationClip | null,
-  idleClip: THREE.AnimationClip | null
-) {
-  const manifest = await getModelsManifest();
-  const charUrl = manifest.npc.characters[charIndex % manifest.npc.characters.length];
-  if (!charUrl) return undefined;
-
-  const npcModel = await assembleModularCharacter({
-    modelUrl: charUrl,
-    accessoryUrl: await getRandomHatUrl(),
-  });
-
-  npcModel.root.scale.setScalar(0.83);
-  npcModel.root.position.set(0, 0.42, 0.04);
-  npcModel.root.rotation.set(0, 0, 0);
-  horseRoot.add(npcModel.root);
-
-  const rideAction = rideClip ? npcModel.mixer.clipAction(rideClip) : undefined;
-  const idleAction = idleClip ? npcModel.mixer.clipAction(idleClip) : undefined;
-  rideAction?.play();
-  const portraitUrl = charUrl.replace("/characters/", "/portraits/").replace(/\.glb$/i, ".png");
-  return {
-    root: npcModel.root,
-    mixer: npcModel.mixer,
-    animations: npcModel.animations,
-    rideAction,
-    idleAction,
-    portraitUrl,
-  };
-}
 
 export interface HorseSystemOptions {
   onHoofDust?: (x: number, y: number, z: number, intensity: number) => void;
@@ -196,7 +161,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         }
 
         const saddleBone = model.getObjectByName("spine_02_010") ?? model.getObjectByName("spine_03_011") ?? undefined;
-        const rider = cfg.rider ? await attachRider(root, i, rideClip, npcIdleClip).catch(() => undefined) : undefined;
+        const rider = cfg.rider ? await attachHorseRider(root, i, rideClip, npcIdleClip).catch(() => undefined) : undefined;
         let reins: ReinStrip[] | undefined;
         const headBone = model.getObjectByName("head_019");
         const bitL = model.getObjectByName("reins_04_l_067") ?? headBone;
@@ -318,19 +283,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
               horseInst.riderDead = true;
               horseInst.mountState = "dismounted";
               horseInst.pauseTimer = 6.5;
-              const wp = horseInst.riderRoot.getWorldPosition(new THREE.Vector3());
-              const wq = horseInst.riderRoot.getWorldQuaternion(new THREE.Quaternion());
-              // Push rider clear off the side of the horse so ragdoll never clips into horse body
-              const sideX = Math.cos(horseInst.root.rotation.y) * 1.15;
-              const sideZ = -Math.sin(horseInst.root.rotation.y) * 1.15;
-              const outDir = impulseDir
-                ? impulseDir.clone().add(new THREE.Vector3(sideX, 0.25, sideZ)).normalize()
-                : new THREE.Vector3(sideX, 0.25, sideZ).normalize();
-              scene.add(horseInst.riderRoot);
-              horseInst.riderRoot.position.set(wp.x + sideX, getGroundHeightOnly(wp.x + sideX, wp.z + sideZ), wp.z + sideZ);
-              horseInst.riderRoot.quaternion.copy(wq);
-              horseInst.riderMixer?.stopAllAction();
-              void createNPCRagdoll(horseInst.riderRoot, outDir).then((rg) => {
+              ejectRiderRagdoll(scene, horseInst.root, horseInst.riderRoot, horseInst.riderMixer, impulseDir, (rg) => {
                 if (horseInst.riderDead && rg) horseInst.riderRagdoll = rg;
                 else rg?.dispose();
               });
@@ -376,6 +329,9 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
     .catch((err) => console.warn("[Horses] Failed to load horse model:", err));
 
   let playerHorse: HorseInstance | null = null;
+  const horseTrot = new HorseTrotMovement();
+  const horseGallop = new HorseGallopMovement();
+  let activeHorseMover: BaseMovement = horseTrot;
   let attachedPlayerRider: { model: NPCModel; prevParent: THREE.Object3D; prevScale: THREE.Vector3; prevRiderRoot?: THREE.Group } | null = null;
 
   function togglePlayerMount(refPos: THREE.Vector3, riderModel?: NPCModel): boolean {
@@ -415,6 +371,8 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
     }
     if (!best) return false;
     playerHorse = best;
+    horseTrot.reset();
+    horseGallop.reset();
     CrowdWorld.getInstance().stopAgent(best.root.name);
     best.pauseTimer = 0;
     if (riderModel) {
@@ -458,28 +416,23 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
       if (h === playerHorse) {
         const fwd = (isPressed("w") || isPressed("arrowup") ? 1 : 0) - (isPressed("s") || isPressed("arrowdown") ? 1 : 0);
         const turn = (isPressed("a") || isPressed("arrowleft") ? 1 : 0) - (isPressed("d") || isPressed("arrowright") ? 1 : 0);
-        const sprint = isPressed("shift");
-        const maxSpd = sprint ? 8.2 : 4.2;
-        const targetSpd = fwd > 0 ? maxSpd : fwd < 0 ? -2.2 : 0;
-        h.curSpeed += (targetSpd - h.curSpeed) * Math.min(1, 5.5 * dt);
-        const absSpd = Math.abs(h.curSpeed);
-
-        if (turn !== 0) {
-          h.root.rotation.y += turn * (1.85 + Math.min(0.6, absSpd * 0.08)) * dt;
+        const sprint = isPressed("shift") && fwd > 0;
+        const nextMover: BaseMovement = sprint ? horseGallop : horseTrot;
+        if (nextMover !== activeHorseMover) {
+          nextMover.syncSpeed(activeHorseMover.getSpeed());
+          activeHorseMover = nextMover;
         }
+        const hitNpc = (x: number, z: number) =>
+          Boolean(npcs?.some((n) => n.model?.root.visible && Math.hypot(x - n.getPosition().x, z - n.getPosition().z) < 1.0));
+        const res = activeHorseMover.step(h.root.position, h.root.rotation.y, fwd, turn, dt, hitNpc);
+        h.root.rotation.y = res.rotY;
+        h.curSpeed = res.speed;
+        const absSpd = Math.abs(h.curSpeed);
         const targetLean = Math.max(-0.16, Math.min(0.16, turn * (absSpd / 6.0) * 0.16));
         h.model.rotation.z += (targetLean - h.model.rotation.z) * Math.min(1, 6 * dt);
 
-        if (absSpd > 0.05) {
-          const col = CollisionWorld.getInstance();
-          const px = h.root.position.x, py = h.root.position.y, pz = h.root.position.z;
-          const hitNpc = (x: number, z: number) =>
-            Boolean(npcs?.some((n) => n.model?.root.visible && Math.hypot(x - n.getPosition().x, z - n.getPosition().z) < 1.0));
-          const dx = Math.sin(h.root.rotation.y) * h.curSpeed * dt;
-          const dz = Math.cos(h.root.rotation.y) * h.curSpeed * dt;
-          const { x: nx, z: nz } = col.moveWithSlide(px, py, pz, dx, dz, 0.75, hitNpc);
-          if (nx === px && nz === pz) h.curSpeed = 0;
-          h.root.position.set(nx, getGroundHeightOnly(nx, nz), nz);
+        if (res.moved) {
+          h.root.position.set(res.x, getGroundHeightOnly(res.x, res.z), res.z);
           if (h.walkAction && !h.walkAction.isRunning()) {
             h.idleAction?.fadeOut(0.2);
             h.walkAction.reset().fadeIn(0.2).play();
@@ -506,10 +459,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         if (!isMoving) updateHorseOverlay(h, dt);
         // Same seated rider pipeline as autonomous riders
         if (h.riderRoot && h.saddleBone) {
-          h.saddleBone.getWorldPosition(_saddlePos);
-          h.root.worldToLocal(_saddlePos);
-          const bob = isMoving ? Math.sin(h.phase * 2) * (0.018 + gallop * 0.014) : Math.sin(h.phase * 0.5) * 0.006;
-          h.riderRoot.position.set(_saddlePos.x, _saddlePos.y - 0.60 + bob, _saddlePos.z + 0.03);
+          syncRiderToSaddle(h.root, h.saddleBone, h.riderRoot, h.phase, isMoving, gallop);
         }
         if (h.riderMixer) {
           h.riderMixer.timeScale = isMoving ? 1.15 + gallop * 0.65 : 0.45;
@@ -544,10 +494,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
           }
         }
       } else if (h.riderRoot && h.saddleBone && h.mountState === "mounted") {
-        h.saddleBone.getWorldPosition(_saddlePos);
-        h.root.worldToLocal(_saddlePos);
-        const bob = isWalking ? Math.sin(h.phase * 2) * (0.018 + gallop * 0.014) : Math.sin(h.phase * 0.5) * 0.006;
-        h.riderRoot.position.set(_saddlePos.x, _saddlePos.y - 0.60 + bob, _saddlePos.z + 0.03);
+        syncRiderToSaddle(h.root, h.saddleBone, h.riderRoot, h.phase, isWalking, gallop);
       }
       if (h.riderRagdoll) {
         h.riderRagdoll.update(dt);

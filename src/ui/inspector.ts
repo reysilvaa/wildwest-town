@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { createElement, X } from "lucide";
 import type { TownCameraControls } from "@/core/scene.js";
-import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import { triggerBuildingDoor, type InteractiveBuilding } from "@/environment/world/town.js";
+import { InspectorPreview, type PreviewTarget as Target } from "@/ui/preview.js";
 
 export interface InspectorOptions {
   scene: THREE.Scene;
@@ -21,8 +21,6 @@ export interface InspectorOptions {
   onNextSaloonTrack?: () => void;
 }
 
-type Target = { kind: "npc"; npc: NPCController } | { kind: "building"; building: InteractiveBuilding } | null;
-
 export function initInspector({ scene, camera, controls, domElement, npcs, getExtraNPCs, getBuildings, onTalk, onAskNPC, onControlNPC, getControlledNPC, getSaloonState, onNextSaloonTrack }: InspectorOptions) {
   const getAllNPCs = (): readonly NPCController[] => (getExtraNPCs ? [...npcs, ...getExtraNPCs()] : npcs);
   const tip = document.body.appendChild(Object.assign(document.createElement("div"), { className: "insp-tip" }));
@@ -31,99 +29,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
   const stage = drawer.appendChild(Object.assign(document.createElement("div"), { className: "insp-stage" }));
   stage.appendChild(Object.assign(document.createElement("div"), { className: "insp-stage-hint", textContent: "DRAG TO ROTATE" }));
   const body = drawer.appendChild(Object.assign(document.createElement("div"), { className: "insp-body" }));
-
-  // Lazy 1:1 live preview renderer (0 GPU RAM until first click, 30Hz while open)
-  const pvScene = new THREE.Scene();
-  const pvCam = new THREE.PerspectiveCamera(34, 1, 0.1, 120);
-  let pvRenderer: THREE.WebGLRenderer | null = null;
-  function getPreviewRenderer(): THREE.WebGLRenderer {
-    if (pvRenderer) return pvRenderer;
-    pvRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
-    pvRenderer.setPixelRatio(1);
-    pvRenderer.setSize(288, 288, false);
-    pvRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-    pvRenderer.toneMappingExposure = 1.25;
-    stage.prepend(pvRenderer.domElement);
-    return pvRenderer;
-  }
-
-  const keyLight = new THREE.DirectionalLight(0xfff2d6, 2.2);
-  keyLight.position.set(4, 7, 6);
-  const rimLight = new THREE.DirectionalLight(0xffb45c, 0.9);
-  rimLight.position.set(-5, 4, -5);
-  const pvPivot = new THREE.Group();
-  pvScene.add(new THREE.HemisphereLight(0xfff1d6, 0x4a2f1d, 1.35), keyLight, rimLight, pvPivot);
-
-  let pvMixer: THREE.AnimationMixer | null = null;
-  let pvKey = "", pvSpin = 0, pvDrag = false, pvDragX = 0, pvAccum = 0;
-  stage.addEventListener("pointerdown", (e) => { pvDrag = true; pvDragX = e.clientX; });
-  window.addEventListener("pointermove", (e) => { if (pvDrag) { pvSpin += (e.clientX - pvDragX) * 0.012; pvDragX = e.clientX; } });
-  window.addEventListener("pointerup", () => { pvDrag = false; });
-
-  function mountNPCPreview(npc: NPCController) {
-    if (!npc.model) return;
-    const clone = SkeletonUtils.clone(npc.model.root);
-    clone.position.set(0, 0, 0);
-    clone.rotation.set(0, 0, 0);
-    clone.scale.setScalar(1);
-    clone.traverse((c) => { c.frustumCulled = false; c.visible = true; });
-    pvPivot.add(clone);
-
-    const st = npc.getState();
-    const pref = st === "WALK" || st === "ENTERING" || st === "EXITING" ? "Walk" : "Wave";
-    const clip = npc.model.animations.get(pref) ?? npc.model.animations.get("Walk") ?? npc.model.animations.get("Wave");
-    if (clip) { pvMixer = new THREE.AnimationMixer(clone); pvMixer.clipAction(clip).play(); pvMixer.update(0.016); }
-    pvPivot.updateMatrixWorld(true);
-
-    const head = clone.getObjectByName("Head_08");
-    const hp = head ? head.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 1.55, 0);
-    clone.position.set(-hp.x, 0, -hp.z);
-    pvCam.position.set(0, hp.y - 0.02, 1.35);
-    pvCam.lookAt(0, hp.y - 0.08, 0);
-  }
-
-  function mountBuildingPreview(bldg: InteractiveBuilding) {
-    const clone = bldg.root.clone(true);
-    clone.visible = true;
-    clone.position.set(0, 0, 0);
-    clone.rotation.set(0, 0, 0);
-    clone.getObjectByName("__inspHl")?.removeFromParent();
-    clone.getObjectByName("WindowLightShafts")?.removeFromParent();
-    clone.traverse((c) => { c.frustumCulled = false; });
-    pvPivot.add(clone);
-    pvPivot.updateMatrixWorld(true);
-
-    const door = clone.getObjectByName("DoorPivot");
-    const entry = clone.getObjectByName("DoorEntry");
-    if (door && entry) {
-      const dp = door.getWorldPosition(new THREE.Vector3());
-      const ep = entry.getWorldPosition(new THREE.Vector3());
-      clone.rotation.y = -Math.atan2(ep.x - dp.x, ep.z - dp.z) + 0.32;
-      pvPivot.updateMatrixWorld(true);
-    }
-    const box = new THREE.Box3().setFromObject(clone);
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    clone.position.set(-center.x, -center.y, -center.z);
-    const dist = Math.max(Math.max(size.x, size.y * 1.15, size.z * 0.85) * 1.75, 7);
-    pvCam.position.set(0, size.y * 0.22, dist);
-    pvCam.lookAt(0, -size.y * 0.04, 0);
-  }
-
-  function setPreviewTarget(target: Target) {
-    const key = !target ? "" : target.kind === "npc" ? `n:${target.npc.id}` : `b:${target.building.id}`;
-    if (key === pvKey) return;
-    pvKey = key;
-    pvMixer?.stopAllAction();
-    pvMixer = null;
-    pvPivot.clear();
-    pvPivot.rotation.set(0, 0, 0);
-    pvSpin = 0;
-    if (!target) return;
-    if (target.kind === "npc") mountNPCPreview(target.npc);
-    else mountBuildingPreview(target.building);
-    getPreviewRenderer().render(pvScene, pvCam);
-  }
+  const preview = new InspectorPreview(stage);
 
   // Hover visuals: NPC foot ring + full-building additive silhouette (0 material clones)
   const ring = new THREE.Mesh(
@@ -206,7 +112,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
 
   function renderDrawer(force = false) {
     if (!force && typingLock) return;
-    setPreviewTarget(selected);
+    preview.setTarget(selected);
     if (!selected) { drawer.classList.remove("open"); lastSig = ""; return; }
     if (selected.kind === "npc") {
       const n = selected.npc, p = n.getPosition(), st = n.getState(), act = n.getCurrentActivity(), bldg = n.getCurrentBuilding();
@@ -375,13 +281,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
         }
       }
       if (selected) {
-        pvAccum += dt;
-        if (pvAccum >= 0.033 || pvDrag) {
-          pvPivot.rotation.y = pvSpin;
-          pvMixer?.update(pvAccum);
-          pvAccum = 0;
-          getPreviewRenderer().render(pvScene, pvCam);
-        }
+        preview.update(dt);
         if ((refresh += dt) >= 0.35) { refresh = 0; renderDrawer(false); }
       }
     },
