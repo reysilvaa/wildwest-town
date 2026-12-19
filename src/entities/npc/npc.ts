@@ -6,7 +6,6 @@ import { QUALITY } from "@/core/quality.js";
 
 export * from "@/entities/npc/controller.js";
 export * from "@/entities/npc/modular.js";
-export * from "@/entities/npc/navigator.js";
 
 export const registeredNPCs: NPCController[] = [];
 
@@ -40,13 +39,6 @@ const NPC_NAMES = [
   "Kieran", "Josiah", "Uncle", "Reverend", "Caleb", "Eli", "Silas", "Boone",
   "Harlan", "Wade", "Cole", "Jesse", "Gideon", "Travis", "Beau", "Clint",
 ];
-
-/**
- * Single-point of entry mutual separation pass using centralized CollisionWorld SSOT.
- */
-export function resolveNPCCollisions(npcs: NPCController[]): void {
-  CollisionWorld.getInstance().resolveEntitySeparation(npcs, 1.4);
-}
 
 /**
  * Spawns all zoned town residents with varied scale, walk speed, and modular western attire.
@@ -97,7 +89,6 @@ export function initNPC(
   const npc = new NPC(
     mergedOptions,
     collisionWorld,
-    undefined,
     () => registeredNPCs
   );
 

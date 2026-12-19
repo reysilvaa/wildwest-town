@@ -16,12 +16,16 @@
   "dependencies": {
     "@recast-navigation/core": "^0.44.0",
     "@recast-navigation/three": "^0.44.0",
+    "howler": "^2.2.4",
     "lucide": "^1.80.0",
-    "three": "^0.187.0"
+    "postprocessing": "^6.39.6",
+    "three": "^0.187.0",
+    "three-mesh-bvh": "^0.10.1"
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/howler": "^2.2.13",
     "@types/node": "^26.6.6",
     "@types/three": "^0.187.0",
     "tailwindcss": "^4.3.5",

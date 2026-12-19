@@ -8,11 +8,11 @@ import { initDesertGround } from "@/environment/terrain/ground.js";
 import { loadWorld } from "@/environment/world/town.js";
 import { initClouds } from "@/environment/weather/clouds.js";
 import { initWeather } from "@/environment/weather/weather.js";
-import { spawnTownNPCs, resolveNPCCollisions } from "@/entities/npc/npc.js";
+import { spawnTownNPCs } from "@/entities/npc/npc.js";
 import { updateNPCLanterns } from "@/entities/npc/lantern.js";
 import { initConversationManager } from "@/entities/npc/conversation.js";
 import { initTumbleweeds } from "@/entities/tumbleweed.js";
-import { initHorses } from "@/entities/horse.js";
+import { initHorses } from "@/entities/horse/index.js";
 import { initBubbleChat } from "@/ui/bubble-chat.js";
 import { initBuildingPanels } from "@/ui/building-panel.js";
 import { initInspector } from "@/ui/inspector.js";
@@ -20,7 +20,7 @@ import { initMobileExperience } from "@/ui/mobile.js";
 import { QUALITY } from "@/core/quality.js";
 import { initOnboarding } from "@/ui/onboarding.js";
 
-const { scene, camera, renderer, controls, sunLight, hemiLight } = initScene();
+const { scene, camera, renderer, controls, sunLight, hemiLight, render, setPostProcessing } = initScene();
 const cameraController = initCameraController(camera, controls);
 const audio = initAudio();
 
@@ -28,6 +28,11 @@ const buildingBoxes: THREE.Box3[] = [];
 const ground = initDesertGround(scene);
 const world = loadWorld(scene, controls, camera, renderer, buildingBoxes, {
   onLoad: (townRoot) => {
+    townRoot.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh) {
+        (child as THREE.Mesh).geometry?.computeBoundsTree?.();
+      }
+    });
     void CrowdWorld.getInstance().initFromScene(townRoot);
     setTimeout(() => onboarding.startIfFirstVisit(), 450);
   },
@@ -102,9 +107,6 @@ function animate() {
   CrowdWorld.getInstance().update(dt);
   for (let i = 0; i < npcs.length; i++) npcs[i]?.update(dt);
   horses.update(dt, npcs);
-  if (!CrowdWorld.getInstance().isReady()) {
-    resolveNPCCollisions([...npcs, ...horses.getEntities()] as typeof npcs);
-  }
   updateNPCLanterns(
     scene,
     npcs,
@@ -136,6 +138,7 @@ function animate() {
     if (fps < 28 && perfLevel < 2) {
       perfLevel++;
       if (perfLevel === 1) {
+        setPostProcessing(false);
         renderer.setPixelRatio(Math.min(renderer.getPixelRatio(), 0.75));
         shadowInterval = Math.max(shadowInterval, 0.25);
       } else {
@@ -144,7 +147,7 @@ function animate() {
     }
   }
 
-  renderer.render(scene, camera);
+  render(dt);
 }
 
 document.addEventListener("visibilitychange", () => {

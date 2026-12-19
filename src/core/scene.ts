@@ -1,6 +1,21 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import {
+  BloomEffect,
+  EffectComposer,
+  EffectPass,
+  RenderPass,
+  ToneMappingEffect,
+  ToneMappingMode,
+  VignetteEffect,
+} from "postprocessing";
+import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from "three-mesh-bvh";
 import { QUALITY } from "@/core/quality.js";
+
+// Enable BVH-accelerated raycasting globally for all Three.js meshes
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
+THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
+THREE.Mesh.prototype.raycast = acceleratedRaycast;
 
 export interface SceneOptions {
   fogColor?: number;
@@ -16,6 +31,8 @@ export interface SceneContext {
   controls: OrbitControls;
   sunLight: THREE.DirectionalLight;
   hemiLight: THREE.HemisphereLight;
+  render: (dt?: number) => void;
+  setPostProcessing: (enabled: boolean) => void;
 }
 
 export function initScene(options: SceneOptions = {}): SceneContext {
@@ -78,11 +95,44 @@ export function initScene(options: SceneOptions = {}): SceneContext {
   sunLight.shadow.radius = 1.5;
   scene.add(sunLight);
 
+  let useComposer = QUALITY.tier !== "low";
+  let composer: EffectComposer | null = null;
+  if (useComposer) {
+    renderer.toneMapping = THREE.NoToneMapping;
+    composer = new EffectComposer(renderer, {
+      frameBufferType: THREE.HalfFloatType,
+      multisampling: QUALITY.tier === "high" ? 4 : 0,
+    });
+    composer.addPass(new RenderPass(scene, camera));
+    const bloom = new BloomEffect({
+      mipmapBlur: true,
+      luminanceThreshold: 1.05,
+      intensity: 0.45,
+    });
+    const vignette = new VignetteEffect({ offset: 0.35, darkness: 0.42 });
+    const toneMapping = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
+    composer.addPass(new EffectPass(camera, bloom, vignette, toneMapping));
+  }
+
+  function setPostProcessing(enabled: boolean): void {
+    useComposer = enabled && composer !== null;
+    renderer.toneMapping = useComposer ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
+  }
+
+  function render(dt?: number): void {
+    if (useComposer && composer) {
+      composer.render(dt);
+    } else {
+      renderer.render(scene, camera);
+    }
+  }
+
   window.addEventListener("resize", () => {
     camera.aspect = window.innerWidth / window.innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
+    composer?.setSize(window.innerWidth, window.innerHeight);
   });
 
-  return { scene, camera, renderer, controls, sunLight, hemiLight };
+  return { scene, camera, renderer, controls, sunLight, hemiLight, render, setPostProcessing };
 }

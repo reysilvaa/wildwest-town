@@ -1,9 +1,8 @@
 import * as THREE from "three";
 import { assembleModularCharacter, getRandomHatUrl, getRandomModularConfig, type NPCModel } from "@/entities/npc/modular.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
-import { CollisionWorld, type SeparableEntity } from "@/core/collision.js";
+import { CollisionWorld } from "@/core/collision.js";
 import { CrowdWorld } from "@/core/crowd.js";
-import { NPCNavigator } from "@/entities/npc/navigator.js";
 import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
 import { triggerBuildingDoor, type InteractiveBuilding } from "@/environment/world/town.js";
 import { applyLanternArmPose } from "@/entities/npc/lantern.js";
@@ -43,7 +42,8 @@ export interface NPCOptions {
   getBuildings?: () => readonly InteractiveBuilding[];
 }
 
-export interface NPCController extends SeparableEntity {
+export interface NPCController {
+  id: string;
   name: string;
   model: NPCModel | null;
   update: (dt: number) => void;
@@ -153,9 +153,7 @@ export class NPC implements NPCController {
   private readonly targetRotation = new THREE.Quaternion();
   private readonly yAxis = new THREE.Vector3(0, 1, 0);
   private readonly _tmpDir = new THREE.Vector3();
-  private readonly _tmpNext = new THREE.Vector3();
 
-  private readonly navigator: NPCNavigator;
   private readonly collisionWorld: CollisionWorld;
   private readonly crowdWorld = CrowdWorld.getInstance();
   private currentDest: THREE.Vector3 | null = null;
@@ -165,7 +163,6 @@ export class NPC implements NPCController {
   constructor(
     options: NPCOptions,
     collisionWorld: CollisionWorld = CollisionWorld.getInstance(),
-    navigator: NPCNavigator = new NPCNavigator(),
     otherNPCsRef: () => NPCController[] = () => []
   ) {
     this.options = options;
@@ -174,7 +171,6 @@ export class NPC implements NPCController {
     this.currentPos = new THREE.Vector3(...(options.initialPos ?? [10.0, 0.0, -10.0]));
     this.currentActivityIndex = options.startActivityIndex ?? 0;
     this.collisionWorld = collisionWorld;
-    this.navigator = navigator;
     this.otherNPCsRef = otherNPCsRef;
 
     if (!options.stationary) {
@@ -200,11 +196,6 @@ export class NPC implements NPCController {
     const data = await loadNPCData(this.options.dataUrl ?? "/models/npc_data.json");
     if (!data) return;
 
-    if (Array.isArray(data.streetNodes)) {
-      const nodes = data.streetNodes.map((n) => new THREE.Vector3(...n));
-      this.navigator.setStreetNodes(nodes);
-    }
-
     if (Array.isArray(data.activities) && data.activities.length > 0) {
       this.activities.length = 0;
       for (const a of data.activities) {
@@ -222,7 +213,6 @@ export class NPC implements NPCController {
       const curSpot = this.activities[initialIdx]?.spot;
       if (curSpot && !this.options.stationary) {
         this.currentDest = curSpot.clone();
-        this.navigator.planPath(this.currentPos, curSpot);
         this.crowdWorld.setTarget(this.id, curSpot);
       }
     }
@@ -506,56 +496,7 @@ export class NPC implements NPCController {
           }
         }
       } else {
-        const steering = this.navigator.computeSteering(
-          this.currentPos,
-          dt,
-          this.otherNPCsRef(),
-          this.id,
-          this.collisionWorld
-        );
-
-        if (steering.isArrived) {
-          if (this.targetBuilding) {
-            triggerBuildingDoor(this.targetBuilding, 2.6);
-            this.state = "ENTERING";
-            this.stateTimer = 2.6;
-            this.fadeToAction("Walk", 0.15);
-            return;
-          }
-          this.state = "ACTIVITY";
-          this.fadeToAction("Idle", 0.35);
-          const curAct = this.activities[this.currentActivityIndex];
-          this.stateTimer = curAct ? curAct.duration : 6.0;
-        } else {
-          const moveAngle = Math.atan2(steering.steerDir.x, steering.steerDir.z);
-          this.targetRotation.setFromAxisAngle(this.yAxis, moveAngle);
-          this.model.root.quaternion.slerp(this.targetRotation, Math.min(1, 6 * dt));
-
-          const speed = this.options.walkSpeed ?? 1.15;
-          this._tmpNext.copy(this.currentPos).addScaledVector(steering.steerDir, speed * dt);
-
-          if (!this.collisionWorld.checkPointCollision(this._tmpNext, 0.46)) {
-            this.currentPos.copy(this._tmpNext);
-            this.fadeToAction("Walk", 0.2);
-          } else {
-            this.fadeToAction("Idle", 0.2);
-            if (steering.isBlocked) {
-              this.stuckTimer = 0;
-              this.advanceToNextActivity();
-            }
-          }
-
-          // True displacement stuck detector (catches wall-pushback walking in place)
-          this.stuckTimer += dt;
-          if (this.stuckTimer >= 1.1) {
-            const moved = this.currentPos.distanceTo(this.lastProgressPos);
-            this.lastProgressPos.copy(this.currentPos);
-            this.stuckTimer = 0;
-            if (moved < 0.30) {
-              this.advanceToNextActivity();
-            }
-          }
-        }
+        this.fadeToAction("Idle", 0.25);
       }
     }
 
@@ -572,7 +513,6 @@ export class NPC implements NPCController {
         const chosen = pool[Math.floor(Math.random() * pool.length)]!;
         this.targetBuilding = chosen;
         this.currentDest = chosen.entryPos.clone();
-        this.navigator.planPath(this.currentPos, chosen.entryPos);
         this.crowdWorld.setTarget(this.id, chosen.entryPos);
         this.state = "WALK";
         this.fadeToAction("Walk", 0.35);
@@ -624,7 +564,6 @@ export class NPC implements NPCController {
 
     const act = this.activities[nextIdx]!;
     this.currentDest = act.spot.clone();
-    this.navigator.planPath(this.currentPos, act.spot);
     this.crowdWorld.setTarget(this.id, act.spot);
     this.state = "WALK";
     this.fadeToAction("Walk", 0.35);
@@ -646,8 +585,6 @@ export class NPC implements NPCController {
       const ap = agent.position();
       this.currentPos.x = ap.x;
       this.currentPos.z = ap.z;
-    } else if (!agent) {
-      this.collisionWorld.resolvePenetration(this.currentPos, 0.46);
     }
     const baseY = getGroundHeightOnly(this.currentPos.x, this.currentPos.z);
     const targetY = this.collisionWorld.getSurfaceHeight(this.currentPos.x, this.currentPos.z, baseY);

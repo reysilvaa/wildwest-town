@@ -1,3 +1,5 @@
+import { Howl, Howler } from "howler";
+
 export type TimeOfDay = "day" | "sunset" | "night";
 
 export interface AudioOptions {
@@ -22,6 +24,8 @@ export interface AudioSystem {
   isMuted: () => boolean;
 }
 
+const FADE_MS = 900;
+
 export function initAudio(options: AudioOptions = {}): AudioSystem {
   const {
     dayBgmUrl = "/bgm/day.ogg",
@@ -35,96 +39,84 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
     initialTime = "day",
   } = options;
 
-  const dayAudio = new Audio(dayBgmUrl);
-  dayAudio.loop = true;
-  dayAudio.preload = "metadata";
-  dayAudio.volume = 0;
+  const makeLoop = (src: string) =>
+    new Howl({ src: [src], loop: true, volume: 0, preload: true });
 
-  const sunsetAudio = new Audio(sunsetBgmUrl);
-  sunsetAudio.loop = true;
-  sunsetAudio.preload = "metadata";
-  sunsetAudio.volume = 0;
+  const bgm: Record<TimeOfDay, Howl> = {
+    day: makeLoop(dayBgmUrl),
+    sunset: makeLoop(sunsetBgmUrl),
+    night: makeLoop(nightBgmUrl),
+  };
+  const rain = makeLoop(rainAudioUrl);
+  const thunder = new Howl({ src: [thunderAudioUrl], volume: thunderVolume, preload: true });
 
-  const nightAudio = new Audio(nightBgmUrl);
-  nightAudio.loop = true;
-  nightAudio.preload = "metadata";
-  nightAudio.volume = 0;
-
-  const rainAudio = new Audio(rainAudioUrl);
-  rainAudio.loop = true;
-  rainAudio.preload = "metadata";
-  rainAudio.volume = 0;
-
-  let currentTimeOfDay: TimeOfDay = initialTime;
+  let currentTime: TimeOfDay = initialTime;
   let isRaining = false;
   let muted = false;
-  let currentDayVolume = 0;
-  let currentSunsetVolume = 0;
-  let currentNightVolume = 0;
-  let currentRainVolume = 0;
-  let unlocked = false;
+  let started = false;
 
-  function getActiveBgmAudio(): HTMLAudioElement {
-    if (currentTimeOfDay === "sunset") return sunsetAudio;
-    if (currentTimeOfDay === "night") return nightAudio;
-    return dayAudio;
-  }
+  function syncMix(): void {
+    if (!started || muted) return;
+    const baseBgm = isRaining ? volume * 0.55 : volume;
 
-  function tryPlay() {
-    if (!unlocked || muted) return;
+    (Object.keys(bgm) as TimeOfDay[]).forEach((t) => {
+      const track = bgm[t];
+      const target = t === currentTime ? baseBgm : 0;
+      if (target > 0 && !track.playing()) track.play();
+      track.fade(track.volume(), target, FADE_MS);
+      if (target === 0 && track.playing()) {
+        track.once("fade", () => {
+          if (track.volume() <= 0.005) track.pause();
+        });
+      }
+    });
 
-    const activeAudio = getActiveBgmAudio();
-    if (activeAudio.paused) {
-      activeAudio.play().catch(() => {});
+    const rainTarget = isRaining ? rainVolume : 0;
+    if (rainTarget > 0 && !rain.playing()) rain.play();
+    rain.fade(rain.volume(), rainTarget, FADE_MS);
+    if (rainTarget === 0 && rain.playing()) {
+      rain.once("fade", () => {
+        if (rain.volume() <= 0.005) rain.pause();
+      });
     }
-    if (isRaining && rainAudio.paused) {
-      rainAudio.play().catch(() => {});
-    }
   }
 
-  // Browser Autoplay Policy: unlock on first interaction
-  function unlockAudio() {
-    if (unlocked) return;
-    unlocked = true;
-    window.removeEventListener("pointerdown", unlockAudio);
-    window.removeEventListener("keydown", unlockAudio);
-    tryPlay();
+  function unlock(): void {
+    if (started) return;
+    started = true;
+    window.removeEventListener("pointerdown", unlock);
+    window.removeEventListener("keydown", unlock);
+    syncMix();
+  }
+  window.addEventListener("pointerdown", unlock);
+  window.addEventListener("keydown", unlock);
+
+  function setTimeOfDay(time: TimeOfDay): void {
+    if (currentTime === time && started) return;
+    currentTime = time;
+    syncMix();
   }
 
-  window.addEventListener("pointerdown", unlockAudio);
-  window.addEventListener("keydown", unlockAudio);
-
-  function setTimeOfDay(time: TimeOfDay) {
-    currentTimeOfDay = time;
-    tryPlay();
-  }
-
-  function setDayTime(active: boolean) {
+  function setDayTime(active: boolean): void {
     setTimeOfDay(active ? "day" : "night");
   }
 
-  function setRain(active: boolean) {
+  function setRain(active: boolean): void {
+    if (isRaining === active && started) return;
     isRaining = active;
-    tryPlay();
+    syncMix();
   }
 
-  function playThunder(intensity = 1.0) {
-    if (muted || !unlocked) return;
-    const thunder = new Audio(thunderAudioUrl);
-    thunder.volume = Math.max(0, Math.min(1, thunderVolume * intensity));
-    thunder.play().catch(() => {});
+  function playThunder(intensity = 1.0): void {
+    if (muted || !started) return;
+    const id = thunder.play();
+    thunder.volume(Math.max(0, Math.min(1, thunderVolume * intensity)), id);
   }
 
   function toggleMute(): boolean {
     muted = !muted;
-    if (muted) {
-      dayAudio.pause();
-      sunsetAudio.pause();
-      nightAudio.pause();
-      rainAudio.pause();
-    } else {
-      tryPlay();
-    }
+    Howler.mute(muted);
+    if (!muted) syncMix();
     return muted;
   }
 
@@ -132,54 +124,8 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
     return muted;
   }
 
-  function fadeTrack(
-    track: HTMLAudioElement,
-    currentVol: number,
-    targetVol: number,
-    rate: number
-  ): number {
-    if (Math.abs(currentVol - targetVol) > 0.005) {
-      const step = Math.sign(targetVol - currentVol) * Math.min(rate, Math.abs(targetVol - currentVol));
-      const nextVol = Math.max(0, Math.min(1, currentVol + step));
-      track.volume = nextVol;
-      return nextVol;
-    } else {
-      track.volume = targetVol;
-      if (targetVol === 0 && !track.paused) {
-        track.pause();
-      }
-      return targetVol;
-    }
-  }
-
-  function update(dt: number) {
-    // Dynamic volume ducking: lower active BGM when raining
-    const baseBgm = isRaining ? volume * 0.55 : volume;
-    const desiredDay = (!muted && unlocked && currentTimeOfDay === "day") ? baseBgm : 0;
-    const desiredSunset = (!muted && unlocked && currentTimeOfDay === "sunset") ? baseBgm : 0;
-    const desiredNight = (!muted && unlocked && currentTimeOfDay === "night") ? baseBgm : 0;
-    const desiredRain = (isRaining && !muted && unlocked) ? rainVolume : 0;
-
-    const fadeRate = 1.5 * dt;
-
-    if (desiredDay > 0 && dayAudio.paused && unlocked && !muted) {
-      dayAudio.play().catch(() => {});
-    }
-    if (desiredSunset > 0 && sunsetAudio.paused && unlocked && !muted) {
-      sunsetAudio.play().catch(() => {});
-    }
-    if (desiredNight > 0 && nightAudio.paused && unlocked && !muted) {
-      nightAudio.play().catch(() => {});
-    }
-    if (desiredRain > 0 && rainAudio.paused && unlocked && !muted) {
-      rainAudio.play().catch(() => {});
-    }
-
-    currentDayVolume = fadeTrack(dayAudio, currentDayVolume, desiredDay, fadeRate);
-    currentSunsetVolume = fadeTrack(sunsetAudio, currentSunsetVolume, desiredSunset, fadeRate);
-    currentNightVolume = fadeTrack(nightAudio, currentNightVolume, desiredNight, fadeRate);
-    currentRainVolume = fadeTrack(rainAudio, currentRainVolume, desiredRain, fadeRate);
-  }
+  // Howler handles fading internally via Web Audio gain ramps — no per-frame work needed
+  function update(_dt: number): void {}
 
   return { update, setTimeOfDay, setDayTime, setRain, playThunder, toggleMute, isMuted };
 }
