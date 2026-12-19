@@ -179,7 +179,7 @@ export class NPCNavigator {
     const visionRangeSq = visionRange * visionRange;
     for (let j = 0; j < otherEntities.length; j++) {
       const other = otherEntities[j]!;
-      if (other.id === selfId || (other.isPaused && other.isPaused())) continue;
+      if (other.id === selfId || (other.model && !other.model.root.visible)) continue;
       const oPos = other.getPosition();
       const ox = oPos.x - currentPos.x;
       const oz = oPos.z - currentPos.z;

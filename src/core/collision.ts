@@ -5,6 +5,8 @@ export interface SeparableEntity {
   getPosition: () => THREE.Vector3;
   isPaused?: () => boolean;
   model?: { root: THREE.Object3D } | null;
+  radius?: number;
+  fixed?: boolean;
 }
 
 export interface WalkableSurface {
@@ -126,9 +128,13 @@ export class CollisionWorld {
    * Pushes a position out of all intersecting static collision boxes.
    */
   public resolvePenetration(pos: THREE.Vector3, radius = 0.46): void {
+    const minY = pos.y + 0.55;
+    const maxY = pos.y + 1.75;
     for (let i = 0; i < this.staticBoxes.length; i++) {
       const box = this.staticBoxes[i]!;
       if (
+        minY <= box.max.y &&
+        maxY >= box.min.y &&
         pos.x + radius > box.min.x &&
         pos.x - radius < box.max.x &&
         pos.z + radius > box.min.z &&
@@ -143,11 +149,11 @@ export class CollisionWorld {
         const minZ = Math.min(overlapZ1, overlapZ2);
 
         if (minX < minZ) {
-          if (overlapX1 < overlapX2) pos.x = box.min.x - radius - 0.12;
-          else pos.x = box.max.x + radius + 0.12;
+          if (overlapX1 < overlapX2) pos.x = box.min.x - radius;
+          else pos.x = box.max.x + radius;
         } else {
-          if (overlapZ1 < overlapZ2) pos.z = box.min.z - radius - 0.12;
-          else pos.z = box.max.z + radius + 0.12;
+          if (overlapZ1 < overlapZ2) pos.z = box.min.z - radius;
+          else pos.z = box.max.z + radius;
         }
       }
     }
@@ -157,33 +163,57 @@ export class CollisionWorld {
    * Mutual separation between entities with 1.4m clearance to prevent overlapping models.
    */
   public resolveEntitySeparation(entities: SeparableEntity[], minDist = 1.4): void {
-    const minDistSq = minDist * minDist;
+    const defaultRadius = minDist * 0.5;
 
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < entities.length; i++) {
         const a = entities[i];
-        if (!a || (a.isPaused && a.isPaused())) continue;
+        if (!a || (a.model && !a.model.root.visible)) continue;
         const posA = a.getPosition();
+        const rA = a.radius ?? defaultRadius;
 
         for (let j = i + 1; j < entities.length; j++) {
           const b = entities[j];
-          if (!b || (b.isPaused && b.isPaused())) continue;
+          if (!b || (b.model && !b.model.root.visible)) continue;
+          if (a.fixed && b.fixed) continue;
           const posB = b.getPosition();
+          const rB = b.radius ?? defaultRadius;
+          const pairMin = rA + rB;
 
           const dx = posA.x - posB.x;
           const dz = posA.z - posB.z;
           const dSq = dx * dx + dz * dz;
 
-          if (dSq < minDistSq && dSq > 0.00001) {
+          if (dSq < pairMin * pairMin && dSq > 0.00001) {
             const d = Math.sqrt(dSq);
-            const overlap = minDist - d;
-            const nx = dx / d;
-            const nz = dz / d;
+            const overlap = Math.min(0.15, pairMin - d);
+            let nx = dx / d;
+            let nz = dz / d;
 
-            posA.x += nx * overlap * 0.5;
-            posA.z += nz * overlap * 0.5;
-            posB.x -= nx * overlap * 0.5;
-            posB.z -= nz * overlap * 0.5;
+            // Step sideways around fixed entities (horses) instead of dragging head-on
+            const fixedEnt = a.fixed ? a : b.fixed ? b : null;
+            if (fixedEnt?.model) {
+              const yaw = fixedEnt.model.root.rotation.y;
+              const sideX = Math.cos(yaw);
+              const sideZ = -Math.sin(yaw);
+              const sign = (a.fixed ? -(dx * sideX + dz * sideZ) : dx * sideX + dz * sideZ) >= 0 ? 1 : -1;
+              nx = sideX * sign * (a.fixed ? -1 : 1);
+              nz = sideZ * sign * (a.fixed ? -1 : 1);
+            }
+
+            const wA = a.fixed ? 0 : b.fixed ? 1 : 0.5;
+            const wB = b.fixed ? 0 : a.fixed ? 1 : 0.5;
+
+            if (wA > 0) {
+              posA.x += nx * overlap * wA;
+              posA.z += nz * overlap * wA;
+              this.resolvePenetration(posA);
+            }
+            if (wB > 0) {
+              posB.x -= nx * overlap * wB;
+              posB.z -= nz * overlap * wB;
+              this.resolvePenetration(posB);
+            }
 
             if (a.model) {
               a.model.root.position.x = posA.x;

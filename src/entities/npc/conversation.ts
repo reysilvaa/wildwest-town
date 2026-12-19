@@ -34,17 +34,6 @@ export function initConversationManager(
     const pairKey = getPairKey(npcA, npcB);
     pairCooldowns.set(pairKey, 30.0);
 
-    // Enforce respectful conversational distance (min 1.6m) so speakers never clip
-    const posA = npcA.getPosition();
-    const posB = npcB.getPosition();
-    const curDist = posA.distanceTo(posB);
-    if (curDist < 1.8 && curDist > 0.01) {
-      const push = (1.8 - curDist) * 0.5;
-      const pushDir = posA.clone().sub(posB).normalize();
-      posA.addScaledVector(pushDir, push);
-      posB.addScaledVector(pushDir, -push);
-    }
-
     npcA.faceTarget(npcB.getPosition(), 6.0);
     npcB.faceTarget(npcA.getPosition(), 6.0);
 
@@ -119,6 +108,7 @@ export function initConversationManager(
         for (let j = i + 1; j < npcs.length; j++) {
           const a = npcs[i]!;
           const b = npcs[j]!;
+          if (a.isPaused() || b.isPaused() || !a.model?.root.visible || !b.model?.root.visible) continue;
 
           // Ponytail: Only converse if at least one NPC is already resting at an activity (never freeze thoroughfare traffic)
           if (a.getState() !== "ACTIVITY" && b.getState() !== "ACTIVITY") continue;

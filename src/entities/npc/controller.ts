@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { assembleModularCharacter, getRandomHatUrl, getRandomModularConfig, type NPCModel } from "@/entities/npc/modular.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 import { CollisionWorld, type SeparableEntity } from "@/core/collision.js";
+import { CrowdWorld } from "@/core/crowd.js";
 import { NPCNavigator } from "@/entities/npc/navigator.js";
 import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
 import { triggerBuildingDoor, type InteractiveBuilding } from "@/environment/world/town.js";
@@ -156,6 +157,8 @@ export class NPC implements NPCController {
 
   private readonly navigator: NPCNavigator;
   private readonly collisionWorld: CollisionWorld;
+  private readonly crowdWorld = CrowdWorld.getInstance();
+  private currentDest: THREE.Vector3 | null = null;
   private readonly options: NPCOptions;
   private readonly otherNPCsRef: () => NPCController[];
 
@@ -173,6 +176,22 @@ export class NPC implements NPCController {
     this.collisionWorld = collisionWorld;
     this.navigator = navigator;
     this.otherNPCsRef = otherNPCsRef;
+
+    if (!options.stationary) {
+      this.crowdWorld.registerAgent({
+        id: this.id,
+        getPosition: () => this.currentPos,
+        getTarget: () => (this.state === "WALK" ? this.currentDest : null),
+        isActive: () => this.state !== "INDOORS" && this.state !== "ENTERING",
+        params: {
+          radius: 0.34,
+          height: 1.75,
+          maxSpeed: options.walkSpeed ?? 1.15,
+          maxAcceleration: 6.0,
+          separationWeight: 1.2,
+        },
+      });
+    }
 
     this.initActivitiesAndNodes();
   }
@@ -202,7 +221,9 @@ export class NPC implements NPCController {
       this.currentActivityIndex = initialIdx;
       const curSpot = this.activities[initialIdx]?.spot;
       if (curSpot && !this.options.stationary) {
+        this.currentDest = curSpot.clone();
         this.navigator.planPath(this.currentPos, curSpot);
+        this.crowdWorld.setTarget(this.id, curSpot);
       }
     }
   }
@@ -369,6 +390,7 @@ export class NPC implements NPCController {
       if (dist < 0.35 || this.stateTimer <= 0) {
         if (this.state === "ENTERING") {
           this.model.root.visible = false;
+          this.crowdWorld.removeAgent(this.id);
           if (!b.occupants.some((o) => o.id === this.id)) {
             b.occupants.push({ id: this.id, name: this.name, portraitUrl: this.portraitUrl });
           }
@@ -376,6 +398,17 @@ export class NPC implements NPCController {
           this.stateTimer = 8.0 + Math.random() * 10.0;
         } else {
           this.targetBuilding = null;
+          this.crowdWorld.registerAgent({
+            id: this.id,
+            getPosition: () => this.currentPos,
+            params: {
+              radius: 0.34,
+              height: 1.75,
+              maxSpeed: this.options.walkSpeed ?? 1.15,
+              maxAcceleration: 6.0,
+              separationWeight: 1.2,
+            },
+          });
           this.advanceToNextActivity();
         }
       }
@@ -384,6 +417,7 @@ export class NPC implements NPCController {
 
     if (this.pauseTimer > 0) {
       this.pauseTimer -= dt;
+      this.crowdWorld.stopAgent(this.id);
       if (this.faceTimer > 0 && this.forcedFaceTarget) {
         this.faceTimer -= dt;
         this.turnToward(this.forcedFaceTarget, 6 * dt);
@@ -409,6 +443,7 @@ export class NPC implements NPCController {
 
     if (this.state === "GREET") {
       this.stateTimer -= dt;
+      this.crowdWorld.stopAgent(this.id);
       if (camera) this.turnToward(camera.position, 5 * dt);
       if (this.stateTimer <= 0 || !playerNearby) {
         this.state = "ACTIVITY";
@@ -418,6 +453,7 @@ export class NPC implements NPCController {
       }
     } else if (this.state === "ACTIVITY" || this.state === "IDLE") {
       this.stateTimer -= dt;
+      this.crowdWorld.stopAgent(this.id);
       const curAct = this.activities[this.currentActivityIndex];
       if (curAct) {
         this.targetRotation.setFromAxisAngle(this.yAxis, curAct.facingAngle);
@@ -427,53 +463,97 @@ export class NPC implements NPCController {
         this.advanceToNextActivity();
       }
     } else if (this.state === "WALK") {
-      const steering = this.navigator.computeSteering(
-        this.currentPos,
-        dt,
-        this.otherNPCsRef(),
-        this.id,
-        this.collisionWorld
-      );
+      const crowdAgent = this.crowdWorld.getAgent(this.id);
+      if (crowdAgent && this.currentDest) {
+        const ap = crowdAgent.position();
+        const av = crowdAgent.velocity();
+        this.currentPos.x = ap.x;
+        this.currentPos.z = ap.z;
 
-      if (steering.isArrived) {
-        if (this.targetBuilding) {
-          triggerBuildingDoor(this.targetBuilding, 2.6);
-          this.state = "ENTERING";
-          this.stateTimer = 2.6;
-          this.fadeToAction("Walk", 0.15);
-          return;
-        }
-        this.state = "ACTIVITY";
-        this.fadeToAction("Idle", 0.35);
-        const curAct = this.activities[this.currentActivityIndex];
-        this.stateTimer = curAct ? curAct.duration : 6.0;
-      } else {
-        const moveAngle = Math.atan2(steering.steerDir.x, steering.steerDir.z);
-        this.targetRotation.setFromAxisAngle(this.yAxis, moveAngle);
-        this.model.root.quaternion.slerp(this.targetRotation, Math.min(1, 6 * dt));
-
-        const speed = this.options.walkSpeed ?? 1.15;
-        this._tmpNext.copy(this.currentPos).addScaledVector(steering.steerDir, speed * dt);
-
-        if (!this.collisionWorld.checkPointCollision(this._tmpNext, 0.46)) {
-          this.currentPos.copy(this._tmpNext);
-          this.fadeToAction("Walk", 0.2);
+        const distToGoal = Math.hypot(this.currentDest.x - ap.x, this.currentDest.z - ap.z);
+        if (distToGoal < 1.15) {
+          this.crowdWorld.stopAgent(this.id);
+          if (this.targetBuilding) {
+            triggerBuildingDoor(this.targetBuilding, 2.6);
+            this.state = "ENTERING";
+            this.stateTimer = 2.6;
+            this.fadeToAction("Walk", 0.15);
+            return;
+          }
+          this.state = "ACTIVITY";
+          this.fadeToAction("Idle", 0.35);
+          const curAct = this.activities[this.currentActivityIndex];
+          this.stateTimer = curAct ? curAct.duration : 6.0;
         } else {
-          this.fadeToAction("Idle", 0.2);
-          if (steering.isBlocked) {
+          const speedSq = av.x * av.x + av.z * av.z;
+          if (speedSq > 0.01) {
+            const moveAngle = Math.atan2(av.x, av.z);
+            this.targetRotation.setFromAxisAngle(this.yAxis, moveAngle);
+            this.model.root.quaternion.slerp(this.targetRotation, Math.min(1, 7 * dt));
+            this.fadeToAction("Walk", 0.2);
+          } else {
+            this.fadeToAction("Idle", 0.25);
+          }
+
+          this.stuckTimer += dt;
+          if (this.stuckTimer >= 2.2) {
+            const moved = this.currentPos.distanceTo(this.lastProgressPos);
+            this.lastProgressPos.copy(this.currentPos);
             this.stuckTimer = 0;
-            this.advanceToNextActivity();
+            if (moved < 0.25) {
+              this.advanceToNextActivity();
+            }
           }
         }
+      } else {
+        const steering = this.navigator.computeSteering(
+          this.currentPos,
+          dt,
+          this.otherNPCsRef(),
+          this.id,
+          this.collisionWorld
+        );
 
-        // True displacement stuck detector (catches wall-pushback walking in place)
-        this.stuckTimer += dt;
-        if (this.stuckTimer >= 1.1) {
-          const moved = this.currentPos.distanceTo(this.lastProgressPos);
-          this.lastProgressPos.copy(this.currentPos);
-          this.stuckTimer = 0;
-          if (moved < 0.30) {
-            this.advanceToNextActivity();
+        if (steering.isArrived) {
+          if (this.targetBuilding) {
+            triggerBuildingDoor(this.targetBuilding, 2.6);
+            this.state = "ENTERING";
+            this.stateTimer = 2.6;
+            this.fadeToAction("Walk", 0.15);
+            return;
+          }
+          this.state = "ACTIVITY";
+          this.fadeToAction("Idle", 0.35);
+          const curAct = this.activities[this.currentActivityIndex];
+          this.stateTimer = curAct ? curAct.duration : 6.0;
+        } else {
+          const moveAngle = Math.atan2(steering.steerDir.x, steering.steerDir.z);
+          this.targetRotation.setFromAxisAngle(this.yAxis, moveAngle);
+          this.model.root.quaternion.slerp(this.targetRotation, Math.min(1, 6 * dt));
+
+          const speed = this.options.walkSpeed ?? 1.15;
+          this._tmpNext.copy(this.currentPos).addScaledVector(steering.steerDir, speed * dt);
+
+          if (!this.collisionWorld.checkPointCollision(this._tmpNext, 0.46)) {
+            this.currentPos.copy(this._tmpNext);
+            this.fadeToAction("Walk", 0.2);
+          } else {
+            this.fadeToAction("Idle", 0.2);
+            if (steering.isBlocked) {
+              this.stuckTimer = 0;
+              this.advanceToNextActivity();
+            }
+          }
+
+          // True displacement stuck detector (catches wall-pushback walking in place)
+          this.stuckTimer += dt;
+          if (this.stuckTimer >= 1.1) {
+            const moved = this.currentPos.distanceTo(this.lastProgressPos);
+            this.lastProgressPos.copy(this.currentPos);
+            this.stuckTimer = 0;
+            if (moved < 0.30) {
+              this.advanceToNextActivity();
+            }
           }
         }
       }
@@ -491,7 +571,9 @@ export class NPC implements NPCController {
       if (pool.length > 0) {
         const chosen = pool[Math.floor(Math.random() * pool.length)]!;
         this.targetBuilding = chosen;
+        this.currentDest = chosen.entryPos.clone();
         this.navigator.planPath(this.currentPos, chosen.entryPos);
+        this.crowdWorld.setTarget(this.id, chosen.entryPos);
         this.state = "WALK";
         this.fadeToAction("Walk", 0.35);
         return;
@@ -541,7 +623,9 @@ export class NPC implements NPCController {
     this.currentActivityIndex = nextIdx;
 
     const act = this.activities[nextIdx]!;
+    this.currentDest = act.spot.clone();
     this.navigator.planPath(this.currentPos, act.spot);
+    this.crowdWorld.setTarget(this.id, act.spot);
     this.state = "WALK";
     this.fadeToAction("Walk", 0.35);
   }
@@ -557,12 +641,17 @@ export class NPC implements NPCController {
   }
 
   private syncPosition(dt = 0.016): void {
+    const agent = this.crowdWorld.getAgent(this.id);
+    if (agent && this.state !== "WALK") {
+      const ap = agent.position();
+      this.currentPos.x = ap.x;
+      this.currentPos.z = ap.z;
+    } else if (!agent) {
+      this.collisionWorld.resolvePenetration(this.currentPos, 0.46);
+    }
     const baseY = getGroundHeightOnly(this.currentPos.x, this.currentPos.z);
     const targetY = this.collisionWorld.getSurfaceHeight(this.currentPos.x, this.currentPos.z, baseY);
     this.currentPos.y += (targetY - this.currentPos.y) * Math.min(1, 14 * dt);
-    if (this.state === "WALK") {
-      this.collisionWorld.resolvePenetration(this.currentPos, 0.46);
-    }
     if (this.model) {
       this.model.root.position.copy(this.currentPos);
     }
@@ -598,6 +687,7 @@ export class NPC implements NPCController {
 
   public teleport(x: number, y: number, z: number): void {
     this.currentPos.set(x, y, z);
+    this.crowdWorld.teleportAgent(this.id, this.currentPos);
     if (this.model) this.model.root.position.copy(this.currentPos);
   }
 

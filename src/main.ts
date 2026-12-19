@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { initScene } from "@/core/scene.js";
+import { CrowdWorld } from "@/core/crowd.js";
 import { initAudio } from "@/core/audio.js";
 import { initAudioUI } from "@/control/audio-ui.js";
 import { initCameraController } from "@/control/camera.js";
@@ -26,7 +27,10 @@ const audio = initAudio();
 const buildingBoxes: THREE.Box3[] = [];
 const ground = initDesertGround(scene);
 const world = loadWorld(scene, controls, camera, renderer, buildingBoxes, {
-  onLoad: () => setTimeout(() => onboarding.startIfFirstVisit(), 450),
+  onLoad: (townRoot) => {
+    void CrowdWorld.getInstance().initFromScene(townRoot);
+    setTimeout(() => onboarding.startIfFirstVisit(), 450);
+  },
 });
 const clouds = initClouds(scene);
 const tumbleweeds = initTumbleweeds(scene);
@@ -95,8 +99,12 @@ function animate() {
   world.update(dt);
   weather.update(dt);
   audio.update(dt);
+  CrowdWorld.getInstance().update(dt);
   for (let i = 0; i < npcs.length; i++) npcs[i]?.update(dt);
-  resolveNPCCollisions(npcs);
+  horses.update(dt, npcs);
+  if (!CrowdWorld.getInstance().isReady()) {
+    resolveNPCCollisions([...npcs, ...horses.getEntities()] as typeof npcs);
+  }
   updateNPCLanterns(
     scene,
     npcs,
@@ -108,7 +116,6 @@ function animate() {
   buildingPanels.update(camera);
   inspector.update(dt);
   tumbleweeds.update(dt, buildingBoxes);
-  horses.update(dt, npcs);
   clouds.update(dt, wState);
   controls.update();
 

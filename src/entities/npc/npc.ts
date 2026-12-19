@@ -84,7 +84,7 @@ export function initNPC(
   options: NPCOptions = {}
 ): NPCController {
   const collisionWorld = CollisionWorld.getInstance();
-  if (buildingBoxes.length > 0) {
+  if (buildingBoxes.length > 0 && registeredNPCs.length === 0) {
     collisionWorld.addBoxes(buildingBoxes);
   }
 
