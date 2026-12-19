@@ -46,10 +46,11 @@ export class CrowdWorld {
       await init();
 
       const meshes: THREE.Mesh[] = [];
+      const tempGeos: THREE.BufferGeometry[] = [];
       const mat = new THREE.MeshBasicMaterial();
 
-      // Walkable terrain-matched ground mesh covering center, south, west, east zones
-      const groundGeo = new THREE.PlaneGeometry(150, 170, 50, 56);
+      // Walkable terrain-matched ground mesh (coarse 24x28 grid = fast voxelization)
+      const groundGeo = new THREE.PlaneGeometry(150, 170, 24, 28);
       groundGeo.rotateX(-Math.PI / 2);
       const posAttr = groundGeo.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < posAttr.count; i++) {
@@ -61,28 +62,41 @@ export class CrowdWorld {
       const groundMesh = new THREE.Mesh(groundGeo, mat);
       groundMesh.position.set(8, 0, 16);
       groundMesh.updateMatrixWorld(true);
+      tempGeos.push(groundGeo);
       meshes.push(groundMesh);
 
-      // Include every real town obstacle mesh (buildings, porches, troughs, wagon wheels, fences, props)
+      // Build lightweight 12-tri Box3 proxies from actual town props/buildings (50x faster than high-poly GLBs)
       townRoot.updateMatrixWorld(true);
-      townRoot.traverse((child) => {
-        if (
-          (child as THREE.Mesh).isMesh &&
-          child.visible &&
-          child.name !== "WindowLightShafts" &&
-          (child as THREE.Mesh).geometry?.attributes.position
-        ) {
-          meshes.push(child as THREE.Mesh);
-        }
-      });
+      const box = new THREE.Box3();
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+      tempGeos.push(unitBoxGeo);
+
+      for (let i = 0; i < townRoot.children.length; i++) {
+        const group = townRoot.children[i]!;
+        if (!group.visible) continue;
+        box.setFromObject(group);
+        if (box.isEmpty()) continue;
+        box.getSize(size);
+        box.getCenter(center);
+        // Skip tiny decorative items (<0.25m) or flat ground decals (<0.32m tall)
+        if (Math.max(size.x, size.z) < 0.25 || box.max.y < 0.32) continue;
+
+        const proxy = new THREE.Mesh(unitBoxGeo, mat);
+        proxy.position.copy(center);
+        proxy.scale.set(size.x, Math.max(size.y, 1.8), size.z);
+        proxy.updateMatrixWorld(true);
+        meshes.push(proxy);
+      }
 
       const { success, navMesh } = threeToSoloNavMesh(meshes, {
-        cs: 0.3,
-        ch: 0.2,
+        cs: 0.35,
+        ch: 0.25,
         walkableSlopeAngle: 35,
-        walkableHeight: 9,
+        walkableHeight: 7,
         walkableClimb: 2,
-        walkableRadius: 1,
+        walkableRadius: 2,
         maxEdgeLen: 24,
         maxSimplificationError: 1.3,
         minRegionArea: 8,
@@ -91,7 +105,7 @@ export class CrowdWorld {
         detailSampleMaxError: 1,
       });
 
-      groundGeo.dispose();
+      for (const g of tempGeos) g.dispose();
       mat.dispose();
 
       if (!success || !navMesh) {

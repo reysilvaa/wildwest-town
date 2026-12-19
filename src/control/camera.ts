@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import CameraControls from "camera-controls";
+import type { TownCameraControls } from "@/core/scene.js";
 import { isPressed } from "@/control/keyboard.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 
@@ -15,7 +16,7 @@ export interface CameraController {
 
 export function initCameraController(
   camera: THREE.PerspectiveCamera,
-  controls: OrbitControls,
+  controls: TownCameraControls,
   options: CameraControllerOptions = {}
 ): CameraController {
   const {
@@ -47,26 +48,40 @@ export function initCameraController(
 
     if (moveDir.lengthSq() > 0) {
       moveDir.normalize().multiplyScalar(moveSpeed);
-      camera.position.add(moveDir);
-      controls.target.add(moveDir);
+      controls.raw.setPosition(
+        camera.position.x + moveDir.x,
+        camera.position.y + moveDir.y,
+        camera.position.z + moveDir.z,
+        false
+      );
+      controls.raw.setTarget(
+        controls.target.x + moveDir.x,
+        controls.target.y + moveDir.y,
+        controls.target.z + moveDir.z,
+        false
+      );
     }
 
     // Clamp camera altitude above terrain dunes
     const minGroundY = getGroundHeightOnly(camera.position.x, camera.position.z) + minHeightOffset;
     if (camera.position.y < minGroundY) {
       const diff = minGroundY - camera.position.y;
-      camera.position.y = minGroundY;
-      controls.target.y += diff;
+      controls.raw.setPosition(camera.position.x, minGroundY, camera.position.z, false);
+      controls.raw.setTarget(controls.target.x, controls.target.y + diff, controls.target.z, false);
     }
   }
 
   // Mobile dual-zone touch: left half = rotate, right half = pan/move camera, 2-finger = pinch zoom
-  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
-  controls.domElement?.addEventListener(
+  controls.raw.touches.one = CameraControls.ACTION.TOUCH_ROTATE;
+  controls.raw.touches.two = CameraControls.ACTION.TOUCH_DOLLY_TRUCK;
+  controls.domElement.addEventListener(
     "pointerdown",
     (e) => {
       if (!(e instanceof PointerEvent) || e.pointerType !== "touch") return;
-      controls.touches.ONE = e.clientX < window.innerWidth * 0.5 ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN;
+      controls.raw.touches.one =
+        e.clientX < window.innerWidth * 0.5
+          ? CameraControls.ACTION.TOUCH_ROTATE
+          : CameraControls.ACTION.TOUCH_TRUCK;
     },
     { capture: true }
   );
@@ -75,8 +90,15 @@ export function initCameraController(
   Object.assign(window, {
     __toggleCameraView: () => {
       streetView = !streetView;
-      camera.position.set(10.0, streetView ? 1.8 : 11.5, streetView ? 5.0 : 30.0);
-      controls.target.set(streetView ? 10.0 : 9.5, streetView ? 1.6 : 4.5, streetView ? -10.0 : -16.0);
+      controls.setLookAt(
+        10.0,
+        streetView ? 1.8 : 11.5,
+        streetView ? 5.0 : 30.0,
+        streetView ? 10.0 : 9.5,
+        streetView ? 1.6 : 4.5,
+        streetView ? -10.0 : -16.0,
+        true
+      );
     },
   });
 

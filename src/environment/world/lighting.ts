@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { TownCameraControls } from "@/core/scene.js";
 import { QUALITY } from "@/core/quality.js";
 
 export interface TownLightsConfig {
@@ -35,7 +35,7 @@ const NOOP_RAYCAST = () => {};
 export function initTownLighting(
   scene: THREE.Scene,
   camera: THREE.Camera,
-  controls: OrbitControls,
+  controls: TownCameraControls,
   options: TownLightingOptions = {}
 ): TownLightingSystem {
   const {

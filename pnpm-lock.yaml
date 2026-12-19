@@ -14,6 +14,9 @@ importers:
       '@recast-navigation/three':
         specifier: ^0.44.0
         version: 0.44.0(@types/three@0.187.0)(three@0.187.0)
+      camera-controls:
+        specifier: ^3.1.2
+        version: 3.1.2(three@0.187.0)
       howler:
         specifier: ^2.2.4
         version: 2.2.4
@@ -29,6 +32,9 @@ importers:
       three-mesh-bvh:
         specifier: ^0.10.1
         version: 0.10.1(three@0.187.0)
+      three.quarks:
+        specifier: ^0.18.0
+        version: 0.18.0(three@0.187.0)
     devDependencies:
       '@gltf-transform/cli':
         specifier: ^4.5.1
@@ -45,6 +51,9 @@ importers:
       '@types/three':
         specifier: ^0.187.0
         version: 0.187.0
+      stats-gl:
+        specifier: ^4.2.3
+        version: 4.2.3(three@0.187.0)
       tailwindcss:
         specifier: ^4.3.5
         version: 4.3.5
@@ -738,6 +747,12 @@ packages:
     resolution: {integrity: sha512-yQbXgO/OSZVD2IsiLlro+7Hf6Q18EJrKSEsdoMzKePKXct3gvD8oLcOQdIzGupr5Fj+EDe8gO/lxc1BzfMpxvA==}
     engines: {node: '>=8'}
 
+  camera-controls@3.1.2:
+    resolution: {integrity: sha512-xkxfpG2ECZ6Ww5/9+kf4mfg1VEYAoe9aDSY+IwF0UEs7qEzwy0aVRfs2grImIECs/PoBtWFrh7RXsQkwG922JA==}
+    engines: {node: '>=22.0.0', npm: '>=10.5.1'}
+    peerDependencies:
+      three: '>=0.126.1'
+
   chalk@3.0.0:
     resolution: {integrity: sha512-4D3B6Wf41KOYRFdszmDqMCGq5VV/uMAB273JILmO+3jAlh8X4qDtdtgCR3fxtbLEMzSx22QdhnDcJvu2u1fVwg==}
     engines: {node: '>=8'}
@@ -1142,6 +1157,9 @@ packages:
     resolution: {integrity: sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==}
     engines: {node: '>=6'}
 
+  quarks.core@0.18.0:
+    resolution: {integrity: sha512-DxhGxsGLykIffHy74YZjcQOVRk09eB/1o+9DPiQveyAonpwIzpUu80EtwfZTjBVf9DvM0f8qLSXAjRqXKJ9IIQ==}
+
   readable-stream@3.6.2:
     resolution: {integrity: sha512-9u/sniCrY3D5WdsERHzHE4G2YCXqoG5FTHUiCC4SIbr6XcLZBY05ya9EKjYek9O5xOAwjGq+1JdGBAS7Q9ScoA==}
     engines: {node: '>= 6'}
@@ -1213,6 +1231,14 @@ packages:
   stack-trace@0.0.10:
     resolution: {integrity: sha512-KGzahc7puUKkzyMt+IqAep+TVNbKP+k2Lmwhub39m1AsTSkaDutx56aDCo+HLDzf/D26BIHTJWNiTG1KAJiQCg==}
 
+  stats-gl@4.2.3:
+    resolution: {integrity: sha512-XxDFKl4kpB9siOTQ5szzT095uvJjj6Q3KLd7AbaceH8lJzRTnFARhBt4AnqKOpdY37iJGK+2H8W9bntMIUghYw==}
+    peerDependencies:
+      three: '*'
+    peerDependenciesMeta:
+      three:
+        optional: true
+
   string-width@3.1.0:
     resolution: {integrity: sha512-vafcv6KjVZKSgz06oM/H6GDBrAtz8vdhQakGjFIvNrHA6y3HCF1CInLy+QLq8dTJPQ1b+KDUqDFctkdRW44e1w==}
     engines: {node: '>=6'}
@@ -1266,6 +1292,11 @@ packages:
     resolution: {integrity: sha512-iFaMOwSfUV34x6t5b5rxjfQ/uiobViRUh2xEZhFsNjsFB20mYeNfSSkLgSibysLuxMA0yPXhSrXiTvZNBjKRIw==}
     peerDependencies:
       three: '>= 0.159.0'
+
+  three.quarks@0.18.0:
+    resolution: {integrity: sha512-Pp7TUHyIA6esrV/YVDma5dLn1lfGNd8rGW2usk9lRNZ7kRTT9aUlfVulwYhlHwHgwEWNL3ONQULK5XeMfTthHA==}
+    peerDependencies:
+      three: '>=0.182.0'
 
   three@0.187.0:
     resolution: {integrity: sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==}
@@ -1924,6 +1955,10 @@ snapshots:
     dependencies:
       fill-range: 7.1.1
 
+  camera-controls@3.1.2(three@0.187.0):
+    dependencies:
+      three: 0.187.0
+
   chalk@3.0.0:
     dependencies:
       ansi-styles: 4.3.0
@@ -2268,6 +2303,8 @@ snapshots:
 
   punycode@2.3.1: {}
 
+  quarks.core@0.18.0: {}
+
   readable-stream@3.6.2:
     dependencies:
       inherits: 2.0.4
@@ -2372,6 +2409,10 @@ snapshots:
 
   stack-trace@0.0.10: {}
 
+  stats-gl@4.2.3(three@0.187.0):
+    optionalDependencies:
+      three: 0.187.0
+
   string-width@3.1.0:
     dependencies:
       emoji-regex: 7.0.3
@@ -2431,6 +2472,11 @@ snapshots:
 
   three-mesh-bvh@0.10.1(three@0.187.0):
     dependencies:
+      three: 0.187.0
+
+  three.quarks@0.18.0(three@0.187.0):
+    dependencies:
+      quarks.core: 0.18.0
       three: 0.187.0
 
   three@0.187.0: {}

@@ -8,6 +8,7 @@ import { initDesertGround } from "@/environment/terrain/ground.js";
 import { loadWorld } from "@/environment/world/town.js";
 import { initClouds } from "@/environment/weather/clouds.js";
 import { initWeather } from "@/environment/weather/weather.js";
+import { initParticleEffects } from "@/environment/weather/particles.js";
 import { spawnTownNPCs } from "@/entities/npc/npc.js";
 import { updateNPCLanterns } from "@/entities/npc/lantern.js";
 import { initConversationManager } from "@/entities/npc/conversation.js";
@@ -28,18 +29,42 @@ const buildingBoxes: THREE.Box3[] = [];
 const ground = initDesertGround(scene);
 const world = loadWorld(scene, controls, camera, renderer, buildingBoxes, {
   onLoad: (townRoot) => {
+    // Only use large building roots for camera collision (fast raycast, zero prop overhead)
+    const camColliders = world.getBuildings().map((b) => b.root);
+    controls.setColliderMeshes(camColliders);
+
+    // Build BVH trees incrementally (8 meshes/frame) so startup never freezes
+    const bvhQueue: THREE.BufferGeometry[] = [];
+    const seenGeos = new Set<THREE.BufferGeometry>();
     townRoot.traverse((child) => {
       if ((child as THREE.Mesh).isMesh) {
-        (child as THREE.Mesh).geometry?.computeBoundsTree?.();
+        const geo = (child as THREE.Mesh).geometry;
+        if (geo && !seenGeos.has(geo)) {
+          seenGeos.add(geo);
+          bvhQueue.push(geo);
+        }
       }
     });
-    void CrowdWorld.getInstance().initFromScene(townRoot);
+    const buildBvhSlice = () => {
+      for (let k = 0; k < 8 && bvhQueue.length > 0; k++) {
+        bvhQueue.pop()?.computeBoundsTree?.();
+      }
+      if (bvhQueue.length > 0) requestAnimationFrame(buildBvhSlice);
+    };
+    requestAnimationFrame(buildBvhSlice);
+
+    // Defer NavMesh build to next frame + pre-compile shaders async
+    setTimeout(() => {
+      void CrowdWorld.getInstance().initFromScene(townRoot);
+      void renderer.compileAsync(scene, camera);
+    }, 60);
     setTimeout(() => onboarding.startIfFirstVisit(), 450);
   },
 });
 const clouds = initClouds(scene);
+const particles = initParticleEffects(scene);
 const tumbleweeds = initTumbleweeds(scene);
-const horses = initHorses(scene);
+const horses = initHorses(scene, { onHoofDust: particles.spawnHoofDust });
 
 const weather = initWeather(scene, sunLight, hemiLight, {
   camera,
@@ -90,6 +115,16 @@ let fpsTime = 0;
 let perfLevel = 0;
 let rafId = 0;
 
+let stats: { update: () => void } | null = null;
+if (import.meta.env.DEV) {
+  import("stats-gl").then(({ default: Stats }) => {
+    const s = new Stats({ trackGPU: true, trackHz: true });
+    s.init(renderer);
+    document.body.appendChild(s.dom);
+    stats = s;
+  });
+}
+
 function animate() {
   if (document.hidden) {
     rafId = 0;
@@ -118,8 +153,9 @@ function animate() {
   buildingPanels.update(camera);
   inspector.update(dt);
   tumbleweeds.update(dt, buildingBoxes);
+  particles.update(dt);
   clouds.update(dt, wState);
-  controls.update();
+  controls.update(dt);
 
   // Throttle dynamic shadow map updates based on hardware tier + runtime FPS
   shadowTimer += dt;
@@ -148,6 +184,7 @@ function animate() {
   }
 
   render(dt);
+  stats?.update();
 }
 
 document.addEventListener("visibilitychange", () => {

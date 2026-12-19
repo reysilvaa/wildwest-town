@@ -74,7 +74,6 @@ function filterTracks(clip: THREE.AnimationClip): THREE.AnimationClip {
 }
 
 interface NPCDataPayload {
-  streetNodes?: [number, number, number][];
   activities?: { name: string; description: string; spot: [number, number, number]; facingAngle: number; duration: number; zone?: NPCZone }[];
 }
 

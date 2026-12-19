@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { TownCameraControls } from "@/core/scene.js";
 import { getModelsManifest, loadAsset, AssetKey } from "@/environment/assets.js";
 import { preloadTownAssetsByDistance } from "@/core/load-queue.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
@@ -14,7 +14,7 @@ export interface TownInstance {
   icon?: string;
   solid?: boolean;
   pos: [number, number, number];
-  rot: [number, number, number, number];
+  rot?: [number, number, number, number];
   scale?: [number, number, number];
 }
 
@@ -55,7 +55,7 @@ export interface WorldContext {
 
 export function loadWorld(
   scene: THREE.Scene,
-  controls: OrbitControls,
+  controls: TownCameraControls,
   camera: THREE.PerspectiveCamera,
   renderer: THREE.WebGLRenderer,
   buildingBoxes: THREE.Box3[],
@@ -91,7 +91,7 @@ export function loadWorld(
           const model = await loadAsset(inst.asset);
           const groundY = getGroundHeightOnly(inst.pos[0], inst.pos[2]);
           model.position.set(inst.pos[0], groundY + inst.pos[1], inst.pos[2]);
-          model.quaternion.set(...inst.rot);
+          if (inst.rot) model.quaternion.set(...inst.rot);
           if (inst.scale) model.scale.set(...inst.scale);
 
           // Force full world matrix update so setFromObject uses exact world coordinates
@@ -240,9 +240,7 @@ export function loadWorld(
       }
 
       const bbox = new THREE.Box3().setFromObject(townRoot);
-      controls.target.set(9.5, 4.5, -16.0);
-      camera.position.set(10.0, 11.5, 30.0);
-      controls.update();
+      controls.setLookAt(10.0, 11.5, 30.0, 9.5, 4.5, -16.0, false);
 
       renderer.shadowMap.needsUpdate = true;
 

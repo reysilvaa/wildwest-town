@@ -1,0 +1,173 @@
+import * as THREE from "three";
+import {
+  BatchedRenderer,
+  Bezier,
+  ColorOverLife,
+  ConeEmitter,
+  ConstantColor,
+  ConstantValue,
+  Gradient,
+  IntervalValue,
+  ParticleSystem,
+  PiecewiseBezier,
+  RenderMode,
+  SizeOverLife,
+  SphereEmitter,
+  Vector3 as QVector3,
+  Vector4 as QVector4,
+} from "three.quarks";
+import { QUALITY } from "@/core/quality.js";
+
+export interface ParticleEffects {
+  update: (dt: number) => void;
+  spawnHoofDust: (x: number, y: number, z: number, intensity?: number) => void;
+}
+
+function createSoftParticleTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d")!;
+  const grad = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  grad.addColorStop(0, "rgba(255,255,255,0.95)");
+  grad.addColorStop(0.45, "rgba(255,255,255,0.45)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeFadeGradient(r: number, g: number, b: number, alpha: number): Gradient {
+  return new Gradient(
+    [
+      [new QVector3(r, g, b), 0],
+      [new QVector3(r, g, b), 1],
+    ],
+    [
+      [alpha, 0],
+      [alpha * 0.7, 0.4],
+      [0, 1],
+    ]
+  );
+}
+
+/**
+ * GPU-batched particle effects powered by three.quarks:
+ * - Ambient desert dust motes drifting down Main Street
+ * - Gentle chimney smoke wisps rising over town roofs
+ * - Dynamic hoof dust puffs kicked up behind moving horses
+ */
+export function initParticleEffects(scene: THREE.Scene): ParticleEffects {
+  const batchRenderer = new BatchedRenderer();
+  scene.add(batchRenderer);
+
+  const tex = createSoftParticleTexture();
+  const baseMat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.NormalBlending,
+  });
+
+  // 1. Ambient drifting desert sand dust along Main Street
+  const dustRate = QUALITY.tier === "low" ? 4 : QUALITY.tier === "medium" ? 8 : 14;
+  const ambientDust = new ParticleSystem({
+    duration: 8,
+    looping: true,
+    startLife: new IntervalValue(4.0, 7.5),
+    startSpeed: new IntervalValue(0.6, 1.4),
+    startSize: new IntervalValue(0.18, 0.55),
+    startColor: new ConstantColor(new QVector4(0.88, 0.74, 0.54, 0.24)),
+    worldSpace: true,
+    emissionOverTime: new ConstantValue(dustRate),
+    shape: new SphereEmitter({ radius: 22, thickness: 1 }),
+    material: baseMat,
+    renderMode: RenderMode.BillBoard,
+    behaviors: [new ColorOverLife(makeFadeGradient(0.9, 0.76, 0.56, 0.26))],
+  });
+  ambientDust.emitter.position.set(10, 2.2, 0);
+  ambientDust.emitter.rotation.y = Math.PI * 0.35;
+  scene.add(ambientDust.emitter);
+  batchRenderer.addSystem(ambientDust);
+
+  // 2. Chimney smoke wisps over town roofs (disabled on low tier to keep fillrate lean)
+  if (QUALITY.tier !== "low") {
+    const chimneySpots: [number, number, number][] = [
+      [1.5, 8.2, -8.0],
+      [18.5, 7.8, 4.0],
+    ];
+    for (const [cx, cy, cz] of chimneySpots) {
+      const smoke = new ParticleSystem({
+        duration: 6,
+        looping: true,
+        startLife: new IntervalValue(3.5, 5.5),
+        startSpeed: new IntervalValue(0.45, 0.9),
+        startSize: new IntervalValue(0.45, 0.85),
+        startColor: new ConstantColor(new QVector4(0.75, 0.72, 0.68, 0.22)),
+        worldSpace: true,
+        emissionOverTime: new ConstantValue(2.5),
+        shape: new ConeEmitter({ radius: 0.25, angle: 0.28 }),
+        material: baseMat,
+        renderMode: RenderMode.BillBoard,
+        behaviors: [
+          new SizeOverLife(new PiecewiseBezier([[new Bezier(1, 1.6, 2.2, 2.8), 0]])),
+          new ColorOverLife(makeFadeGradient(0.78, 0.75, 0.72, 0.22)),
+        ],
+      });
+      smoke.emitter.position.set(cx, cy, cz);
+      smoke.emitter.rotation.x = -Math.PI / 2;
+      scene.add(smoke.emitter);
+      batchRenderer.addSystem(smoke);
+    }
+  }
+
+  // 3. Pooled hoof dust burst emitter repositioned on demand behind moving horses
+  const hoofDust = new ParticleSystem({
+    duration: 0.4,
+    looping: false,
+    autoDestroy: false,
+    startLife: new IntervalValue(0.55, 1.15),
+    startSpeed: new IntervalValue(0.35, 1.05),
+    startSize: new IntervalValue(0.28, 0.62),
+    startColor: new ConstantColor(new QVector4(0.82, 0.68, 0.48, 0.42)),
+    worldSpace: true,
+    emissionOverTime: new ConstantValue(0),
+    emissionBursts: [
+      {
+        time: 0,
+        count: new ConstantValue(QUALITY.tier === "low" ? 1 : 3),
+        cycle: 1,
+        interval: 0.01,
+        probability: 1,
+      },
+    ],
+    shape: new SphereEmitter({ radius: 0.28, thickness: 1 }),
+    material: baseMat,
+    renderMode: RenderMode.BillBoard,
+    behaviors: [
+      new SizeOverLife(new PiecewiseBezier([[new Bezier(0.6, 1.2, 1.6, 2.0), 0]])),
+      new ColorOverLife(makeFadeGradient(0.82, 0.68, 0.48, 0.42)),
+    ],
+  });
+  hoofDust.pause();
+  scene.add(hoofDust.emitter);
+  batchRenderer.addSystem(hoofDust);
+
+  let dustCooldown = 0;
+
+  function spawnHoofDust(x: number, y: number, z: number, intensity = 1): void {
+    if (dustCooldown > 0) return;
+    hoofDust.emitter.position.set(x, y + 0.15, z);
+    hoofDust.restart();
+    dustCooldown = Math.max(0.08, 0.16 / Math.max(0.5, intensity));
+  }
+
+  function update(dt: number): void {
+    if (dustCooldown > 0) dustCooldown -= dt;
+    batchRenderer.update(dt);
+  }
+
+  return { update, spawnHoofDust };
+}

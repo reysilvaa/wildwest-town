@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import CameraControls from "camera-controls";
 import {
   BloomEffect,
   EffectComposer,
@@ -12,10 +12,22 @@ import {
 import { acceleratedRaycast, computeBoundsTree, disposeBoundsTree } from "three-mesh-bvh";
 import { QUALITY } from "@/core/quality.js";
 
+CameraControls.install({ THREE });
+
 // Enable BVH-accelerated raycasting globally for all Three.js meshes
 THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree;
 THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree;
 THREE.Mesh.prototype.raycast = acceleratedRaycast;
+
+export interface TownCameraControls {
+  raw: CameraControls;
+  target: THREE.Vector3;
+  domElement: HTMLElement;
+  setLookAt: (px: number, py: number, pz: number, tx: number, ty: number, tz: number, smooth?: boolean) => void;
+  setTarget: (tx: number, ty: number, tz: number, smooth?: boolean) => void;
+  setColliderMeshes: (meshes: THREE.Object3D[]) => void;
+  update: (dt?: number) => void;
+}
 
 export interface SceneOptions {
   fogColor?: number;
@@ -28,7 +40,7 @@ export interface SceneContext {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
-  controls: OrbitControls;
+  controls: TownCameraControls;
   sunLight: THREE.DirectionalLight;
   hemiLight: THREE.HemisphereLight;
   render: (dt?: number) => void;
@@ -65,14 +77,35 @@ export function initScene(options: SceneOptions = {}): SceneContext {
   renderer.shadowMap.needsUpdate = true;
   document.body.appendChild(renderer.domElement);
 
-  const controls = new OrbitControls(camera, renderer.domElement);
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.05;
-  controls.screenSpacePanning = false;
-  controls.maxPolarAngle = Math.PI / 2 - 0.02;
-  controls.minDistance = 2;
-  controls.maxDistance = 70;
-  controls.target.set(9.5, 4.5, -16.0);
+  const cc = new CameraControls(camera, renderer.domElement);
+  cc.smoothTime = 0.25;
+  cc.draggingSmoothTime = 0.12;
+  cc.maxPolarAngle = Math.PI / 2 - 0.02;
+  cc.minDistance = 2;
+  cc.maxDistance = 70;
+  cc.setLookAt(cameraPos[0], cameraPos[1], cameraPos[2], 9.5, 4.5, -16.0, false);
+
+  const targetVec = new THREE.Vector3(9.5, 4.5, -16.0);
+  const controls: TownCameraControls = {
+    raw: cc,
+    target: targetVec,
+    domElement: renderer.domElement,
+    setLookAt(px, py, pz, tx, ty, tz, smooth = true) {
+      targetVec.set(tx, ty, tz);
+      void cc.setLookAt(px, py, pz, tx, ty, tz, smooth);
+    },
+    setTarget(tx, ty, tz, smooth = false) {
+      targetVec.set(tx, ty, tz);
+      void cc.setTarget(tx, ty, tz, smooth);
+    },
+    setColliderMeshes(meshes) {
+      cc.colliderMeshes = meshes;
+    },
+    update(dt = 0.016) {
+      cc.update(dt);
+      cc.getTarget(targetVec);
+    },
+  };
 
   // Warm western hemisphere light: sky warm gold, ground warm desert sand bounce
   const hemiLight = new THREE.HemisphereLight(0xffeedd, 0xd4a578, 1.4);

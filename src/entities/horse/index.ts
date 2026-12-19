@@ -55,6 +55,7 @@ interface HorseInstance extends HorseAnimState {
   curSpeed: number;
   waypointIdx: number;
   pauseTimer: number;
+  stuckTimer: number;
 }
 
 export interface HorseSystem {
@@ -89,7 +90,11 @@ async function attachRider(
   return { root: npcModel.root, mixer: npcModel.mixer, rideAction, idleAction };
 }
 
-export function initHorses(scene: THREE.Scene): HorseSystem {
+export interface HorseSystemOptions {
+  onHoofDust?: (x: number, y: number, z: number, intensity: number) => void;
+}
+
+export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {}): HorseSystem {
   const horses: HorseInstance[] = [];
 
   Promise.all([
@@ -246,6 +251,7 @@ export function initHorses(scene: THREE.Scene): HorseSystem {
           curSpeed: 0,
           waypointIdx: 0,
           pauseTimer: 0,
+          stuckTimer: 0,
           phase: Math.random() * Math.PI * 2,
         };
         horses.push(horseInst);
@@ -382,9 +388,15 @@ export function initHorses(scene: THREE.Scene): HorseSystem {
       const dx = target[0] - h.root.position.x;
       const dz = target[1] - h.root.position.z;
       const dist = Math.hypot(dx, dz);
+      const agentVel = horseAgent?.velocity();
+      const agentSpd = agentVel ? Math.hypot(agentVel.x, agentVel.z) : 0;
+      const reachedStop = horseAgent
+        ? dist < 1.8 || (dist < 3.5 && agentSpd < 0.08 && h.curSpeed < 0.15)
+        : dist < 0.6;
 
-      if (dist < (horseAgent ? 1.15 : 0.6)) {
+      if (reachedStop) {
         h.curSpeed = 0;
+        h.stuckTimer = 0;
         crowd.stopAgent(h.root.name);
         h.waypointIdx = (h.waypointIdx + 1) % h.patrol.length;
         const isTownStop = h.canDismount && h.waypointIdx === 2;
@@ -405,6 +417,22 @@ export function initHorses(scene: THREE.Scene): HorseSystem {
         h.root.position.set(ap.x, getGroundHeightOnly(ap.x, ap.z), ap.z);
         const spd = Math.hypot(av.x, av.z);
         h.curSpeed += (spd - h.curSpeed) * Math.min(1, 5.0 * dt);
+        if (spd < 0.08) {
+          h.stuckTimer += dt;
+          if (h.stuckTimer > 2.5) {
+            h.stuckTimer = 0;
+            h.waypointIdx = (h.waypointIdx + 1) % h.patrol.length;
+            const nextWp = h.patrol[h.waypointIdx]!;
+            crowd.setTarget(h.root.name, new THREE.Vector3(nextWp[0], 0, nextWp[1]));
+          }
+        } else {
+          h.stuckTimer = 0;
+        }
+        if (spd > 0.8 && options.onHoofDust) {
+          const backX = h.root.position.x - Math.sin(h.root.rotation.y) * 0.7;
+          const backZ = h.root.position.z - Math.cos(h.root.rotation.y) * 0.7;
+          options.onHoofDust(backX, h.root.position.y, backZ, Math.min(2, spd / 1.8));
+        }
         if (spd > 0.12) {
           const targetAngle = Math.atan2(av.x, av.z);
           let diff = targetAngle - h.root.rotation.y;

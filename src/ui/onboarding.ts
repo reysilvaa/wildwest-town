@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { TownCameraControls } from "@/core/scene.js";
 import {
   createElement,
   Building2,
@@ -25,7 +25,7 @@ const TOUR_STORAGE_KEY = "rey_ww_tour_done";
 
 export interface OnboardingOptions {
   camera: THREE.Camera;
-  controls: OrbitControls;
+  controls: TownCameraControls;
   npcs: readonly NPCController[];
   getBuildings: () => readonly InteractiveBuilding[];
   bubbleChat: BubbleChatManager;
@@ -84,18 +84,14 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
 
   const projVec = new THREE.Vector3();
   const focusCam = (tx: number, ty: number, tz: number, cx: number, cy: number, cz: number) => {
-    controls.target.set(tx, ty, tz);
-    camera.position.set(cx, cy, cz);
-    controls.update();
+    controls.setLookAt(cx, cy, cz, tx, ty, tz, true);
     camera.updateMatrixWorld(true);
     camMovedByTour = true;
   };
 
   const restoreDefaultCam = () => {
     if (!camMovedByTour) return;
-    controls.target.set(9.5, 4.5, -16.0);
-    camera.position.set(10.0, 11.5, 30.0);
-    controls.update();
+    controls.setLookAt(10.0, 11.5, 30.0, 9.5, 4.5, -16.0, true);
     camMovedByTour = false;
   };
 

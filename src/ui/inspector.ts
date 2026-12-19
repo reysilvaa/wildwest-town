@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { createElement, X } from "lucide";
-import type { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import type { TownCameraControls } from "@/core/scene.js";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import { triggerBuildingDoor, type InteractiveBuilding } from "@/environment/world/town.js";
@@ -8,7 +8,7 @@ import { triggerBuildingDoor, type InteractiveBuilding } from "@/environment/wor
 export interface InspectorOptions {
   scene: THREE.Scene;
   camera: THREE.Camera;
-  controls: OrbitControls;
+  controls: TownCameraControls;
   domElement: HTMLCanvasElement;
   npcs: readonly NPCController[];
   getBuildings: () => readonly InteractiveBuilding[];
@@ -181,9 +181,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getBu
   }
 
   const focusOn = (p: THREE.Vector3, dist: number, h: number) => {
-    controls.target.set(p.x, p.y + 1.4, p.z);
-    camera.position.set(p.x + dist * 0.45, p.y + h, p.z + dist);
-    controls.update();
+    controls.setLookAt(p.x + dist * 0.45, p.y + h, p.z + dist, p.x, p.y + 1.4, p.z, true);
   };
 
   function select(target: Target) {

@@ -16,11 +16,13 @@
   "dependencies": {
     "@recast-navigation/core": "^0.44.0",
     "@recast-navigation/three": "^0.44.0",
+    "camera-controls": "^3.1.2",
     "howler": "^2.2.4",
     "lucide": "^1.80.0",
     "postprocessing": "^6.39.6",
     "three": "^0.187.0",
-    "three-mesh-bvh": "^0.10.1"
+    "three-mesh-bvh": "^0.10.1",
+    "three.quarks": "^0.18.0"
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",
@@ -28,6 +30,7 @@
     "@types/howler": "^2.2.13",
     "@types/node": "^26.6.6",
     "@types/three": "^0.187.0",
+    "stats-gl": "^4.2.3",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
     "vite": "^8.3.8"
