@@ -65,12 +65,25 @@ export class CrowdWorld {
       tempGeos.push(groundGeo);
       meshes.push(groundMesh);
 
-      // Build lightweight 12-tri Box3 proxies from actual town props/buildings (50x faster than high-poly GLBs)
+      // Build lightweight 12-tri solid unwalkable Box3 proxies from actual town props/buildings.
+      // Flip +Y top-face winding so its normal points DOWN (-Y) -> Recast never creates walkable
+      // roof islands on top of buildings, AND height 1.35m (< walkableHeight 1.75m) blocks the interior.
       townRoot.updateMatrixWorld(true);
       const box = new THREE.Box3();
       const size = new THREE.Vector3();
       const center = new THREE.Vector3();
       const unitBoxGeo = new THREE.BoxGeometry(1, 1, 1);
+      const boxIdx = unitBoxGeo.index!;
+      const boxNorm = unitBoxGeo.attributes.normal!;
+      for (let t = 0; t < boxIdx.count; t += 3) {
+        const a = boxIdx.getX(t);
+        if (boxNorm.getY(a) > 0.5) {
+          const b = boxIdx.getX(t + 1);
+          const c = boxIdx.getX(t + 2);
+          boxIdx.setX(t + 1, c);
+          boxIdx.setX(t + 2, b);
+        }
+      }
       tempGeos.push(unitBoxGeo);
 
       for (let i = 0; i < townRoot.children.length; i++) {
@@ -83,9 +96,14 @@ export class CrowdWorld {
         // Skip tiny decorative items (<0.25m) or flat ground decals (<0.32m tall)
         if (Math.max(size.x, size.z) < 0.25 || box.max.y < 0.32) continue;
 
+        // In Recast, a tall hollow BoxGeometry above groundMesh leaves walkable floor inside!
+        // Capping blocker height to 1.35m (< walkableHeight 1.75m, > walkableClimb 0.5m)
+        // makes the ENTIRE building/prop interior 100% solid & unwalkable on the NavMesh.
+        const gy = getGroundHeightOnly(center.x, center.z);
+        const blockerH = 1.35;
         const proxy = new THREE.Mesh(unitBoxGeo, mat);
-        proxy.position.copy(center);
-        proxy.scale.set(size.x, Math.max(size.y, 1.8), size.z);
+        proxy.position.set(center.x, gy + blockerH * 0.5, center.z);
+        proxy.scale.set(size.x, blockerH, size.z);
         proxy.updateMatrixWorld(true);
         meshes.push(proxy);
       }
@@ -134,7 +152,10 @@ export class CrowdWorld {
   private closestNavPoint(x: number, z: number): { x: number; y: number; z: number } | null {
     if (!this.crowd) return null;
     const y = getGroundHeightOnly(x, z);
-    const res = this.crowd.navMeshQuery.findClosestPoint({ x, y, z });
+    const res = this.crowd.navMeshQuery.findClosestPoint(
+      { x, y, z },
+      { halfExtents: { x: 6, y: 4, z: 6 } }
+    );
     return res.success ? res.point : null;
   }
 
@@ -187,11 +208,13 @@ export class CrowdWorld {
     return this.agents.get(id) ?? null;
   }
 
-  public setTarget(id: string, target: THREE.Vector3): void {
+  public setTarget(id: string, target: THREE.Vector3): THREE.Vector3 | null {
     const agent = this.agents.get(id);
-    if (!agent || !this.crowd) return;
+    if (!agent || !this.crowd) return null;
     const snapped = this.closestNavPoint(target.x, target.z);
-    if (snapped) agent.requestMoveTarget(snapped);
+    if (!snapped) return null;
+    agent.requestMoveTarget(snapped);
+    return new THREE.Vector3(snapped.x, snapped.y, snapped.z);
   }
 
   public stopAgent(id: string): void {

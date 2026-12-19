@@ -20,6 +20,8 @@ export interface AudioSystem {
   setDayTime: (isDay: boolean) => void;
   setRain: (isRaining: boolean) => void;
   playThunder: (intensity?: number) => void;
+  playChurchBell: () => void;
+  playHoofStep: (distanceToCamera: number) => void;
   toggleMute: () => boolean;
   isMuted: () => boolean;
 }
@@ -92,9 +94,11 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
   window.addEventListener("keydown", unlock);
 
   function setTimeOfDay(time: TimeOfDay): void {
-    if (currentTime === time && started) return;
+    const changed = currentTime !== time;
+    if (!changed && started) return;
     currentTime = time;
     syncMix();
+    if (changed && started) playChurchBell();
   }
 
   function setDayTime(active: boolean): void {
@@ -124,8 +128,54 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
     return muted;
   }
 
+  let lastHoofMs = 0;
+
+  // Procedural metallic church bell toll via Howler's shared Web Audio context (zero external assets)
+  function playChurchBell(): void {
+    if (muted || !started) return;
+    const ctx = Howler.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const now = ctx.currentTime;
+    const freqs = [293.66, 587.33, 880.0]; // D4 bell harmonics
+    for (let i = 0; i < freqs.length; i++) {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = i === 0 ? "sine" : "triangle";
+      osc.frequency.setValueAtTime(freqs[i]!, now);
+      const peak = (0.09 / (i + 1)) * volume;
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.exponentialRampToValueAtTime(peak, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.8 - i * 0.6);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 2.9);
+    }
+  }
+
+  // Distance-attenuated desert hoofbeat thud via Howler's shared AudioContext
+  function playHoofStep(distanceToCamera: number): void {
+    if (muted || !started || distanceToCamera > 26) return;
+    const nowMs = performance.now();
+    if (nowMs - lastHoofMs < 240) return;
+    lastHoofMs = nowMs;
+    const ctx = Howler.ctx;
+    if (!ctx || ctx.state !== "running") return;
+    const atten = Math.max(0, 1 - distanceToCamera / 26);
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(115 + Math.random() * 25, now);
+    osc.frequency.exponentialRampToValueAtTime(48, now + 0.055);
+    gain.gain.setValueAtTime(0.08 * atten * atten * volume, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.07);
+  }
+
   // Howler handles fading internally via Web Audio gain ramps — no per-frame work needed
   function update(_dt: number): void {}
 
-  return { update, setTimeOfDay, setDayTime, setRain, playThunder, toggleMute, isMuted };
+  return { update, setTimeOfDay, setDayTime, setRain, playThunder, playChurchBell, playHoofStep, toggleMute, isMuted };
 }

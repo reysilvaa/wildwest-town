@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { initScene } from "@/core/scene.js";
+import { CollisionWorld } from "@/core/collision.js";
 import { CrowdWorld } from "@/core/crowd.js";
 import { initAudio } from "@/core/audio.js";
 import { initAudioUI } from "@/control/audio-ui.js";
@@ -13,6 +14,7 @@ import { spawnTownNPCs } from "@/entities/npc/npc.js";
 import { updateNPCLanterns } from "@/entities/npc/lantern.js";
 import { initConversationManager } from "@/entities/npc/conversation.js";
 import { initTumbleweeds } from "@/entities/tumbleweed.js";
+import { initHawks } from "@/entities/hawks.js";
 import { initHorses } from "@/entities/horse/index.js";
 import { initBubbleChat } from "@/ui/bubble-chat.js";
 import { initBuildingPanels } from "@/ui/building-panel.js";
@@ -29,10 +31,7 @@ const buildingBoxes: THREE.Box3[] = [];
 const ground = initDesertGround(scene);
 const world = loadWorld(scene, controls, camera, renderer, buildingBoxes, {
   onLoad: (townRoot) => {
-    // Only use large building roots for camera collision (fast raycast, zero prop overhead)
-    const camColliders = world.getBuildings().map((b) => b.root);
-    controls.setColliderMeshes(camColliders);
-
+    CollisionWorld.getInstance().setSurfaceMeshes(world.getBuildings().map((b) => b.root));
     // Build BVH trees incrementally (8 meshes/frame) so startup never freezes
     const bvhQueue: THREE.BufferGeometry[] = [];
     const seenGeos = new Set<THREE.BufferGeometry>();
@@ -64,7 +63,11 @@ const world = loadWorld(scene, controls, camera, renderer, buildingBoxes, {
 const clouds = initClouds(scene);
 const particles = initParticleEffects(scene);
 const tumbleweeds = initTumbleweeds(scene);
-const horses = initHorses(scene, { onHoofDust: particles.spawnHoofDust });
+const hawks = initHawks(scene);
+const horses = initHorses(scene, {
+  onHoofDust: particles.spawnHoofDust,
+  onHoofStep: (hx, hz) => audio.playHoofStep(Math.hypot(camera.position.x - hx, camera.position.z - hz)),
+});
 
 const weather = initWeather(scene, sunLight, hemiLight, {
   camera,
@@ -91,6 +94,7 @@ const inspector = initInspector({
   controls,
   domElement: renderer.domElement,
   npcs,
+  getExtraNPCs: horses.getRiders,
   getBuildings: world.getBuildings,
   onTalk: (npc) => {
     const partner = npcs.find((n) => n.id !== npc.id && n.model?.root.visible);
@@ -140,7 +144,8 @@ function animate() {
   weather.update(dt);
   audio.update(dt);
   CrowdWorld.getInstance().update(dt);
-  for (let i = 0; i < npcs.length; i++) npcs[i]?.update(dt);
+  const npcEnv = { isRaining: wState.condition === "rain", isNight: wState.timeOfDay === "night" };
+  for (let i = 0; i < npcs.length; i++) npcs[i]?.update(dt, npcEnv);
   horses.update(dt, npcs);
   updateNPCLanterns(
     scene,
@@ -153,6 +158,7 @@ function animate() {
   buildingPanels.update(camera);
   inspector.update(dt);
   tumbleweeds.update(dt, buildingBoxes);
+  hawks.update(dt);
   particles.update(dt);
   clouds.update(dt, wState);
   controls.update(dt);

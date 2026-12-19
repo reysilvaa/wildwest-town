@@ -11,13 +11,15 @@ export interface InspectorOptions {
   controls: TownCameraControls;
   domElement: HTMLCanvasElement;
   npcs: readonly NPCController[];
+  getExtraNPCs?: () => readonly NPCController[];
   getBuildings: () => readonly InteractiveBuilding[];
   onTalk?: (npc: NPCController) => void;
 }
 
 type Target = { kind: "npc"; npc: NPCController } | { kind: "building"; building: InteractiveBuilding } | null;
 
-export function initInspector({ scene, camera, controls, domElement, npcs, getBuildings, onTalk }: InspectorOptions) {
+export function initInspector({ scene, camera, controls, domElement, npcs, getExtraNPCs, getBuildings, onTalk }: InspectorOptions) {
+  const getAllNPCs = (): readonly NPCController[] => (getExtraNPCs ? [...npcs, ...getExtraNPCs()] : npcs);
   const tip = document.body.appendChild(Object.assign(document.createElement("div"), { className: "insp-tip" }));
   const drawer = document.body.appendChild(Object.assign(document.createElement("aside"), { className: "insp-drawer" }));
   drawer.setAttribute("role", "dialog");
@@ -162,7 +164,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getBu
   function resolveHit(obj: THREE.Object3D | null): Target {
     for (let c = obj; c; c = c.parent) {
       const { npcId, buildingId } = c.userData;
-      if (npcId) { const npc = npcs.find((n) => n.id === npcId); if (npc) return { kind: "npc", npc }; }
+      if (npcId) { const npc = getAllNPCs().find((n) => n.id === npcId); if (npc) return { kind: "npc", npc }; }
       if (buildingId) { const building = getBuildings().find((b) => b.id === buildingId); if (building) return { kind: "building", building }; }
     }
     return null;
@@ -172,7 +174,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getBu
     const r = domElement.getBoundingClientRect();
     ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
-    for (const list of [npcs.map((n) => n.model?.root).filter((x): x is THREE.Group => !!x?.visible), getBuildings().map((b) => b.root)]) {
+    for (const list of [getAllNPCs().map((n) => n.model?.root).filter((x): x is THREE.Group => !!x?.visible), getBuildings().map((b) => b.root)]) {
       if (!list.length) continue;
       const hit = raycaster.intersectObjects(list, true)[0];
       if (hit) return resolveHit(hit.object);
@@ -184,8 +186,10 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getBu
     controls.setLookAt(p.x + dist * 0.45, p.y + h, p.z + dist, p.x, p.y + 1.4, p.z, true);
   };
 
+  let following = false;
   function select(target: Target) {
     selected = target;
+    following = false;
     renderDrawer(true);
   }
 
@@ -196,7 +200,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getBu
     if (!selected) { drawer.classList.remove("open"); lastSig = ""; return; }
     if (selected.kind === "npc") {
       const n = selected.npc, p = n.getPosition(), st = n.getState(), act = n.getCurrentActivity(), bldg = n.getCurrentBuilding();
-      const sig = `n:${n.id}:${st}:${act}:${bldg ?? ""}:${p.x.toFixed(0)},${p.z.toFixed(0)}`;
+      const sig = `n:${n.id}:${st}:${act}:${bldg ?? ""}:${following ? 1 : 0}:${p.x.toFixed(0)},${p.z.toFixed(0)}`;
       if (!force && sig === lastSig) return;
       lastSig = sig;
       body.innerHTML =
@@ -206,7 +210,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getBu
         `<div class="insp-grid"><span class="insp-k">Activity</span><span class="insp-v">${st === "INDOORS" && bldg ? `Inside ${bldg}` : act}</span>` +
         `<span class="insp-k">District</span><span class="insp-v">${n.getZone().toUpperCase()} TOWN</span>` +
         `<span class="insp-k">Position</span><span class="insp-v">${p.x.toFixed(1)}, ${p.z.toFixed(1)}</span></div>` +
-        `<div class="insp-acts"><button class="insp-btn" data-act="focus">Focus Cam</button><button class="insp-btn alt" data-act="talk">Greet</button></div>`;
+        `<div class="insp-acts"><button class="insp-btn" data-act="follow">${following ? "Unfollow" : "Follow"}</button><button class="insp-btn alt" data-act="talk">Greet</button></div>`;
     } else {
       const b = selected.building, sig = `b:${b.id}:${b.occupants.map((o) => o.id).join(",")}`;
       if (!force && sig === lastSig) return;
@@ -233,6 +237,11 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getBu
     if (el.dataset.npc) { const npc = npcs.find((n) => n.id === el.dataset.npc); if (npc) select({ kind: "npc", npc }); return; }
     const act = el.dataset.act;
     if (act === "close") select(null);
+    else if (act === "follow" && selected?.kind === "npc") {
+      following = !following;
+      if (following) focusOn(selected.npc.getPosition(), 5.5, 2.8);
+      renderDrawer(true);
+    }
     else if (act === "focus" && selected) focusOn(selected.kind === "npc" ? selected.npc.getPosition() : selected.building.entryPos, selected.kind === "npc" ? 5.5 : 11.5, selected.kind === "npc" ? 2.8 : 6);
     else if (act === "talk" && selected?.kind === "npc") { selected.npc.faceTarget(camera.position, 4.5); selected.npc.pause(3.5); onTalk?.(selected.npc); }
     else if (act === "door" && selected?.kind === "building") triggerBuildingDoor(selected.building, 3.0);
@@ -279,6 +288,15 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getBu
       if (activeBldgHl && activeBldgHl !== nextHl) activeBldgHl.visible = false;
       activeBldgHl = nextHl;
       if (activeBldgHl) { pulse += dt * 3.5; bldgHlMat.opacity = 0.16 + Math.sin(pulse) * 0.05; activeBldgHl.visible = true; }
+      if (following && selected?.kind === "npc") {
+        if (!selected.npc.model?.root.visible || selected.npc.getState() === "INDOORS") {
+          following = false;
+          renderDrawer(true);
+        } else {
+          const fp = selected.npc.getPosition();
+          controls.setTarget(fp.x, fp.y + 1.4, fp.z, true);
+        }
+      }
       if (selected) {
         pvAccum += dt;
         if (pvAccum >= 0.033 || pvDrag) {

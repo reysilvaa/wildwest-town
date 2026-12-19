@@ -64,7 +64,10 @@ interface HorseInstance extends HorseAnimState {
 
 export interface HorseSystem {
   update: (dt: number, npcs?: readonly NPCController[]) => void;
+  getRiders: () => readonly NPCController[];
 }
+
+const RIDER_NAMES = ["Marshal Vance", "Ranger Cole", "Scout Boone", "Sheriff Garrett", "Deputy Harlan"];
 
 const _saddlePos = new THREE.Vector3();
 
@@ -91,15 +94,25 @@ async function attachRider(
   const rideAction = rideClip ? npcModel.mixer.clipAction(rideClip) : undefined;
   const idleAction = idleClip ? npcModel.mixer.clipAction(idleClip) : undefined;
   rideAction?.play();
-  return { root: npcModel.root, mixer: npcModel.mixer, rideAction, idleAction };
+  const portraitUrl = charUrl.replace("/characters/", "/portraits/").replace(/\.glb$/i, ".png");
+  return {
+    root: npcModel.root,
+    mixer: npcModel.mixer,
+    animations: npcModel.animations,
+    rideAction,
+    idleAction,
+    portraitUrl,
+  };
 }
 
 export interface HorseSystemOptions {
   onHoofDust?: (x: number, y: number, z: number, intensity: number) => void;
+  onHoofStep?: (x: number, z: number) => void;
 }
 
 export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {}): HorseSystem {
   const horses: HorseInstance[] = [];
+  const riders: NPCController[] = [];
 
   Promise.all([
     getModelsManifest(),
@@ -261,6 +274,39 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
           phase: Math.random() * Math.PI * 2,
         };
         horses.push(horseInst);
+
+        if (rider) {
+          const riderId = `horse_rider_${i + 1}`;
+          root.userData.npcId = riderId;
+          riders.push({
+            id: riderId,
+            name: RIDER_NAMES[riders.length % RIDER_NAMES.length] ?? `Rider ${i + 1}`,
+            model: {
+              root,
+              mixer: rider.mixer,
+              animations: rider.animations,
+              update: () => {},
+            },
+            update: () => {},
+            getState: () => (horseInst.mountState === "dismounted" ? "IDLE" : horseInst.pauseTimer > 0 ? "ACTIVITY" : "WALK"),
+            getCurrentActivity: () =>
+              horseInst.mountState === "dismounted"
+                ? "Resting by Horse"
+                : horseInst.curSpeed > 2.2
+                  ? "Galloping Patrol"
+                  : "Riding Patrol",
+            getPosition: () => root.position,
+            getPortraitUrl: () => rider.portraitUrl,
+            getZone: () => "center",
+            getCurrentBuilding: () => null,
+            teleport: (x, y, z) => root.position.set(x, y, z),
+            faceTarget: () => {},
+            pause: (dur) => {
+              horseInst.pauseTimer = Math.max(horseInst.pauseTimer, dur);
+            },
+            isPaused: () => horseInst.pauseTimer > 0,
+          });
+        }
 
         if (cfg.patrol?.length) {
           CrowdWorld.getInstance().registerAgent({
@@ -435,10 +481,13 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         } else {
           h.stuckTimer = 0;
         }
-        if (spd > 0.8 && options.onHoofDust) {
-          const backX = h.root.position.x - Math.sin(h.root.rotation.y) * 0.7;
-          const backZ = h.root.position.z - Math.cos(h.root.rotation.y) * 0.7;
-          options.onHoofDust(backX, h.root.position.y, backZ, Math.min(2, spd / 1.8));
+        if (spd > 0.8) {
+          if (options.onHoofDust) {
+            const backX = h.root.position.x - Math.sin(h.root.rotation.y) * 0.7;
+            const backZ = h.root.position.z - Math.cos(h.root.rotation.y) * 0.7;
+            options.onHoofDust(backX, h.root.position.y, backZ, Math.min(2, spd / 1.8));
+          }
+          options.onHoofStep?.(h.root.position.x, h.root.position.z);
         }
         if (spd > 0.12) {
           const targetAngle = Math.atan2(av.x, av.z);
@@ -458,5 +507,5 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
     }
   }
 
-  return { update };
+  return { update, getRiders: () => riders };
 }

@@ -42,11 +42,16 @@ export interface NPCOptions {
   getBuildings?: () => readonly InteractiveBuilding[];
 }
 
+export interface NPCEnvContext {
+  isRaining?: boolean;
+  isNight?: boolean;
+}
+
 export interface NPCController {
   id: string;
   name: string;
   model: NPCModel | null;
-  update: (dt: number) => void;
+  update: (dt: number, env?: NPCEnvContext) => void;
   getState: () => NPCState;
   getCurrentActivity: () => string;
   getCurrentActivityIndex?: () => number;
@@ -132,7 +137,7 @@ export class NPC implements NPCController {
   public model: NPCModel | null = null;
 
   private state: NPCState = "ACTIVITY";
-  private stateTimer = 0.6 + Math.random() * 4.5;
+  private stateTimer = 0.6 + Math.random() * 7.5;
   private stuckTimer = 0;
   private animAccum = Math.random() * 0.05;
   private readonly lastProgressPos = new THREE.Vector3();
@@ -183,7 +188,7 @@ export class NPC implements NPCController {
           height: 1.75,
           maxSpeed: options.walkSpeed ?? 1.15,
           maxAcceleration: 6.0,
-          separationWeight: 1.2,
+          separationWeight: 1.1 + Math.random() * 0.9,
         },
       });
     }
@@ -211,8 +216,8 @@ export class NPC implements NPCController {
       this.currentActivityIndex = initialIdx;
       const curSpot = this.activities[initialIdx]?.spot;
       if (curSpot && !this.options.stationary) {
-        this.currentDest = curSpot.clone();
-        this.crowdWorld.setTarget(this.id, curSpot);
+        const snapped = this.crowdWorld.setTarget(this.id, curSpot);
+        this.currentDest = snapped ?? curSpot.clone();
       }
     }
   }
@@ -313,8 +318,22 @@ export class NPC implements NPCController {
     this.activeAction = nextAction;
   }
 
-  public update(dt: number): void {
+  private lastEnv: NPCEnvContext = {};
+
+  public update(dt: number, env?: NPCEnvContext): void {
     if (!this.model) return;
+    const wasRaining = Boolean(this.lastEnv.isRaining);
+    if (env) this.lastEnv = env;
+    const isRaining = Boolean(this.lastEnv.isRaining);
+
+    // Adjust crowd max speed when hurrying through rain
+    const baseWalk = this.options.walkSpeed ?? 1.15;
+    this.crowdWorld.setMaxSpeed(this.id, isRaining ? baseWalk * 1.38 : baseWalk);
+
+    // If rain just started while standing outside, hurry to find indoor shelter
+    if (isRaining && !wasRaining && this.state === "ACTIVITY" && !this.options.stationary) {
+      this.stateTimer = Math.min(this.stateTimer, 0.5 + Math.random() * 1.5);
+    }
 
     if (this.state === "INDOORS") {
       this.stateTimer -= dt;
@@ -486,7 +505,7 @@ export class NPC implements NPCController {
           this.stateTimer = curAct ? curAct.duration : 6.0;
         } else {
           const speedSq = av.x * av.x + av.z * av.z;
-          if (speedSq > 0.01) {
+          if (speedSq > 0.06) {
             const moveAngle = Math.atan2(av.x, av.z);
             this.targetRotation.setFromAxisAngle(this.yAxis, moveAngle);
             this.model.root.quaternion.slerp(this.targetRotation, Math.min(1, 7 * dt));
@@ -496,15 +515,15 @@ export class NPC implements NPCController {
               this.activeAction.setEffectiveTimeScale(Math.max(0.45, Math.min(1.4, Math.sqrt(speedSq) / baseSpeed)));
             }
           } else {
-            this.fadeToAction("Idle", 0.25);
+            this.fadeToAction("Idle", 0.2);
           }
 
           this.stuckTimer += dt;
-          if (this.stuckTimer >= 2.2) {
+          if (this.stuckTimer >= 1.2) {
             const moved = this.currentPos.distanceTo(this.lastProgressPos);
             this.lastProgressPos.copy(this.currentPos);
             this.stuckTimer = 0;
-            if (moved < 0.25) {
+            if (moved < 0.35) {
               this.advanceToNextActivity();
             }
           }
@@ -519,15 +538,19 @@ export class NPC implements NPCController {
 
   private advanceToNextActivity(): void {
     const buildings = this.options.getBuildings?.();
-    if (buildings && buildings.length > 0 && Math.random() < 0.38) {
+    const indoorChance = this.lastEnv.isRaining ? 0.85 : this.lastEnv.isNight ? 0.68 : 0.38;
+    if (buildings && buildings.length > 0 && Math.random() < indoorChance) {
       const available = buildings.filter((b) => b.occupants.length < 4);
+      const nightFav = this.lastEnv.isNight
+        ? available.filter((b) => /saloon|hotel|inn|bar/i.test(b.label))
+        : [];
       const nearby = available.filter((b) => b.entryPos.distanceTo(this.currentPos) < 42);
-      const pool = nearby.length > 0 ? nearby : available;
+      const pool = nightFav.length > 0 ? nightFav : nearby.length > 0 ? nearby : available;
       if (pool.length > 0) {
         const chosen = pool[Math.floor(Math.random() * pool.length)]!;
         this.targetBuilding = chosen;
-        this.currentDest = chosen.entryPos.clone();
-        this.crowdWorld.setTarget(this.id, chosen.entryPos);
+        const snappedEntry = this.crowdWorld.setTarget(this.id, chosen.entryPos);
+        this.currentDest = snappedEntry ?? chosen.entryPos.clone();
         this.state = "WALK";
         this.fadeToAction("Walk", 0.35);
         return;
@@ -577,8 +600,12 @@ export class NPC implements NPCController {
     this.currentActivityIndex = nextIdx;
 
     const act = this.activities[nextIdx]!;
-    this.currentDest = act.spot.clone();
-    this.crowdWorld.setTarget(this.id, act.spot);
+    // Add organic lateral jitter (±1.6m) so NPCs spread across the street instead of marching single-file
+    const jittered = act.spot.clone();
+    jittered.x += (Math.random() - 0.5) * 3.2;
+    jittered.z += (Math.random() - 0.5) * 2.4;
+    const snapped = this.crowdWorld.setTarget(this.id, jittered);
+    this.currentDest = snapped ?? jittered;
     this.state = "WALK";
     this.fadeToAction("Walk", 0.35);
   }
@@ -593,6 +620,9 @@ export class NPC implements NPCController {
     }
   }
 
+  private groundRayTimer = Math.random() * 0.08;
+  private cachedSurfaceY = 0;
+
   private syncPosition(dt = 0.016): void {
     const agent = this.crowdWorld.getAgent(this.id);
     if (agent && this.state !== "WALK") {
@@ -601,7 +631,17 @@ export class NPC implements NPCController {
       this.currentPos.z = ap.z;
     }
     const baseY = getGroundHeightOnly(this.currentPos.x, this.currentPos.z);
-    const targetY = this.collisionWorld.getSurfaceHeight(this.currentPos.x, this.currentPos.z, baseY);
+    this.groundRayTimer -= dt;
+    if (this.groundRayTimer <= 0) {
+      this.groundRayTimer = 0.08; // ~12Hz BVH stair/porch foot-snap
+      this.cachedSurfaceY = this.collisionWorld.getExactSurfaceHeight(
+        this.currentPos.x,
+        this.currentPos.z,
+        this.currentPos.y,
+        baseY
+      );
+    }
+    const targetY = Math.max(baseY, this.cachedSurfaceY);
     this.currentPos.y += (targetY - this.currentPos.y) * Math.min(1, 14 * dt);
     if (this.model) {
       this.model.root.position.copy(this.currentPos);
