@@ -20,6 +20,7 @@ import { initTumbleweeds } from "@/entities/tumbleweed.js";
 import { initHawks } from "@/entities/hawk.js";
 import { initHorses } from "@/entities/horse/horse.js";
 import { initStagecoach } from "@/entities/stagecoach.js";
+import { initRailway } from "@/entities/train.js";
 import { initBubbleChat } from "@/ui/bubble-chat.js";
 import { requestAIDialogue } from "@/services/ai-dialogue.js";
 import { initBuildingPanels } from "@/ui/building-panel.js";
@@ -92,6 +93,9 @@ const stagecoach = initStagecoach(scene, {
     }
   },
 });
+const railway = initRailway(scene, {
+  onArrive: () => audio.playChurchBell(),
+});
 
 const weather = initWeather(scene, sunLight, hemiLight, {
   camera,
@@ -135,8 +139,12 @@ const npcControl = initNPCControl({
   getExtraNPCs: horses.getRiders,
   getHorseColliders: horses.getColliders,
   getDynamicBoxes: () => {
-    const b = stagecoach.getColliderBox();
-    return b ? [b] : [];
+    const boxes: THREE.Box3[] = [];
+    const sb = stagecoach.getColliderBox();
+    if (sb) boxes.push(sb);
+    const tb = railway.getColliderBox();
+    if (tb) boxes.push(tb);
+    return boxes;
   },
   onToggleMount: horses.togglePlayerMount,
   getMountedHorsePose: horses.getPlayerHorsePose,
@@ -310,6 +318,7 @@ function animate() {
     }
     horses.update(dt, npcs);
     stagecoach.update(dt);
+    railway.update(dt);
     const nightLevel = wState.timeOfDay === "night" ? 1 : wState.timeOfDay === "sunset" ? 0.55 : 0;
     updateNPCLanterns(scene, npcs, camera, wState.timeOfDay === "night" ? 1 : wState.timeOfDay === "sunset" ? 0.4 : 0);
     conversations.update(dt, wState.timeOfDay === "day" && wState.condition === "clear");
