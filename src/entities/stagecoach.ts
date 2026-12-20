@@ -86,10 +86,16 @@ class StagecoachSystem extends BaseWorldSystem {
       const horseUrl = manifest.animals?.["horse"];
       if (!cartUrl || !horseUrl) return;
 
-      const [cartGltf, horseGltf, rideGltf] = await Promise.all([
+      const [cartGltf, horseGltf, rideGltf, horseIdleGltf, horseWalkGltf] = await Promise.all([
         loadGLTF(cartUrl),
         loadGLTF(horseUrl),
         manifest.animations.npc["ride_001"] ? loadGLTF(manifest.animations.npc["ride_001"]) : Promise.resolve(null),
+        manifest.animations.horse["idle_headtail"] ? loadGLTF(manifest.animations.horse["idle_headtail"]) : Promise.resolve(null),
+        manifest.animations.horse["harness_trot"]
+          ? loadGLTF(manifest.animations.horse["harness_trot"])
+          : manifest.animations.horse["harness_walk"]
+            ? loadGLTF(manifest.animations.horse["harness_walk"])
+            : Promise.resolve(null),
       ]);
       const sitClip = rideGltf?.animations?.[0] ?? null;
 
@@ -165,8 +171,8 @@ class StagecoachSystem extends BaseWorldSystem {
       const hHeight = hBox.max.y - hBox.min.y;
       const hScale = hHeight > 0.001 ? 1.62 / hHeight : 0.01;
       const hYOffset = -hBox.min.y * hScale;
-      const idleClip = horseGltf.animations.find((a) => /idle/i.test(a.name)) ?? horseGltf.animations[0] ?? null;
-      const walkClip = horseGltf.animations.find((a) => /walk|trot|run|gallop/i.test(a.name)) ?? horseGltf.animations[1] ?? null;
+      const idleClip = horseIdleGltf?.animations?.[0] ?? horseGltf.animations.find((a) => /idle/i.test(a.name)) ?? horseGltf.animations[0] ?? null;
+      const walkClip = horseWalkGltf?.animations?.[0] ?? horseGltf.animations.find((a) => /walk|trot|run|gallop/i.test(a.name)) ?? horseGltf.animations[1] ?? null;
 
       const driverHandL = driverRoot?.getObjectByName("LeftHand_017") ?? driverRoot ?? undefined;
       const driverHandR = driverRoot?.getObjectByName("RightHand_043") ?? driverRoot ?? undefined;
@@ -187,7 +193,7 @@ class StagecoachSystem extends BaseWorldSystem {
         this.horsePivot.add(horse);
 
         // Connect driver's hands to each horse's bridle/head with leather reins
-        const bit = horse.getObjectByName("reins_04_l_067") ?? horse.getObjectByName("head_019");
+        const bit = horse.getObjectByName("Head_3") ?? horse.getObjectByName("reins_04_l_067") ?? horse.getObjectByName("head_019");
         const hand = s === 0 ? driverHandL : driverHandR;
         if (bit && hand) {
           const rein = createReinStrip(bit, hand);
@@ -196,7 +202,7 @@ class StagecoachSystem extends BaseWorldSystem {
         }
 
         // Connect HorseYoke crossbar directly to each horse's chest/collar with a leather trace strap
-        const chest = horse.getObjectByName("spine_03_011") ?? horse.getObjectByName("spine_02_010");
+        const chest = horse.getObjectByName("Chest_14") ?? horse.getObjectByName("Spine_18") ?? horse.getObjectByName("spine_03_011") ?? horse.getObjectByName("spine_02_010");
         if (chest) {
           const yokeAnchor = new THREE.Object3D();
           yokeAnchor.position.set(sideX, 0.96, -0.32);

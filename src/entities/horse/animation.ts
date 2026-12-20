@@ -2,6 +2,11 @@ import * as THREE from "three";
 import { aimBoneLocal } from "@/core/rig.js";
 
 export const OVERLAY_BONE_NAMES = [
+  "Neck_5",
+  "Poll_4",
+  "Head_3",
+  "Ear_L_0",
+  "Ear_R_1",
   "spine_5",
   "spine_6",
   "head",
@@ -47,19 +52,19 @@ export interface RiderBones {
 
 export function cacheHorseBones(model: THREE.Object3D): HorseBones {
   return {
-    spine: model.getObjectByName("spine_2") ?? model.getObjectByName("spine_02_010") ?? undefined,
-    pelvis: model.getObjectByName("hips") ?? model.getObjectByName("pelvis_08") ?? undefined,
-    uArmL: model.getObjectByName("front_humerus_l") ?? model.getObjectByName("upperarm_l_0204") ?? undefined,
-    lArmL: model.getObjectByName("front_leg_upper_l") ?? model.getObjectByName("lowerarm_l_0205") ?? undefined,
-    uArmR: model.getObjectByName("front_humerus_r") ?? model.getObjectByName("upperarm_r_0270") ?? undefined,
-    lArmR: model.getObjectByName("front_leg_upper_r") ?? model.getObjectByName("lowerarm_r_0271") ?? undefined,
-    uLegL: model.getObjectByName("back_leg_upper_l") ?? model.getObjectByName("upperleg_l_0405") ?? undefined,
-    lLegL: model.getObjectByName("back_leg_lower_l") ?? model.getObjectByName("lowerleg_l_0406") ?? undefined,
-    uLegR: model.getObjectByName("back_leg_upper_r") ?? model.getObjectByName("upperleg_r_0474") ?? undefined,
-    lLegR: model.getObjectByName("back_leg_lower_r") ?? model.getObjectByName("lowerleg_r_0475") ?? undefined,
-    neck: model.getObjectByName("spine_5") ?? model.getObjectByName("neck_01_014") ?? undefined,
-    head: model.getObjectByName("head") ?? model.getObjectByName("head_019") ?? undefined,
-    tail: model.getObjectByName("tail_1") ?? model.getObjectByName("tail_01_0367") ?? undefined,
+    spine: model.getObjectByName("Spine_18") ?? model.getObjectByName("spine_2") ?? model.getObjectByName("spine_02_010") ?? undefined,
+    pelvis: model.getObjectByName("Pelvis_30") ?? model.getObjectByName("hips") ?? model.getObjectByName("pelvis_08") ?? undefined,
+    uArmL: model.getObjectByName("Shoulder_L_9") ?? model.getObjectByName("front_humerus_l") ?? model.getObjectByName("upperarm_l_0204") ?? undefined,
+    lArmL: model.getObjectByName("Forearm_L_8") ?? model.getObjectByName("front_leg_upper_l") ?? model.getObjectByName("lowerarm_l_0205") ?? undefined,
+    uArmR: model.getObjectByName("Shoulder_R_13") ?? model.getObjectByName("front_humerus_r") ?? model.getObjectByName("upperarm_r_0270") ?? undefined,
+    lArmR: model.getObjectByName("Forearm_R_12") ?? model.getObjectByName("front_leg_upper_r") ?? model.getObjectByName("lowerarm_r_0271") ?? undefined,
+    uLegL: model.getObjectByName("Thigh_L_25") ?? model.getObjectByName("back_leg_upper_l") ?? model.getObjectByName("upperleg_l_0405") ?? undefined,
+    lLegL: model.getObjectByName("Stifle_L_24") ?? model.getObjectByName("back_leg_lower_l") ?? model.getObjectByName("lowerleg_l_0406") ?? undefined,
+    uLegR: model.getObjectByName("Thigh_R_29") ?? model.getObjectByName("back_leg_upper_r") ?? model.getObjectByName("upperleg_r_0474") ?? undefined,
+    lLegR: model.getObjectByName("Stifle_R_28") ?? model.getObjectByName("back_leg_lower_r") ?? model.getObjectByName("lowerleg_r_0475") ?? undefined,
+    neck: model.getObjectByName("Neck_5") ?? model.getObjectByName("spine_5") ?? model.getObjectByName("neck_01_014") ?? undefined,
+    head: model.getObjectByName("Head_3") ?? model.getObjectByName("head") ?? model.getObjectByName("head_019") ?? undefined,
+    tail: model.getObjectByName("Tail1_21") ?? model.getObjectByName("tail_1") ?? model.getObjectByName("tail_01_0367") ?? undefined,
   };
 }
 

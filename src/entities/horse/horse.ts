@@ -102,13 +102,29 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
       const horseUrl = manifest.animals?.["horse"];
       if (!horseUrl || data.spawns.length === 0) return;
 
-      const [gltf, rideGltf, npcIdleGltf, drinkGltf, lookGltf, nodGltf] = await Promise.all([
+      const loadHorseAnim = (key: string) =>
+        manifest.animations.horse[key] ? loadGLTF(manifest.animations.horse[key]) : Promise.resolve(null);
+
+      const [
+        gltf,
+        rideGltf,
+        npcIdleGltf,
+        idleAnimGltf,
+        walkAnimGltf,
+        trotAnimGltf,
+        gallopAnimGltf,
+        grazeAnimGltf,
+        rearAnimGltf,
+      ] = await Promise.all([
         loadGLTF(horseUrl),
         manifest.animations.npc["ride_001"] ? loadGLTF(manifest.animations.npc["ride_001"]) : Promise.resolve(null),
         manifest.animations.npc["idle_001"] ? loadGLTF(manifest.animations.npc["idle_001"]) : Promise.resolve(null),
-        manifest.animations.horse["drink_001"] ? loadGLTF(manifest.animations.horse["drink_001"]) : Promise.resolve(null),
-        manifest.animations.horse["look_001"] ? loadGLTF(manifest.animations.horse["look_001"]) : Promise.resolve(null),
-        manifest.animations.horse["nod_001"] ? loadGLTF(manifest.animations.horse["nod_001"]) : Promise.resolve(null),
+        loadHorseAnim("idle_headtail"),
+        loadHorseAnim("harness_walk"),
+        loadHorseAnim("trot"),
+        loadHorseAnim("gallop"),
+        loadHorseAnim("graze_loop"),
+        loadHorseAnim("rear"),
       ]);
       sharedRideClip = rideGltf?.animations?.[0] ?? null;
 
@@ -125,17 +141,17 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
       const yOffset = -baseBox.min.y * normScale;
       const zOffset = -baseCenter.z * normScale;
 
-      const idleClip = gltf.animations.find((a) => /^idle$/i.test(a.name)) ?? gltf.animations.find((a) => /idle/i.test(a.name)) ?? gltf.animations[0] ?? null;
-      const walkClip = gltf.animations.find((a) => /^walk$/i.test(a.name)) ?? gltf.animations.find((a) => /walk/i.test(a.name)) ?? null;
-      const trotClip = gltf.animations.find((a) => /^trot$/i.test(a.name)) ?? null;
-      const runClip = gltf.animations.find((a) => /^run$/i.test(a.name)) ?? null;
-      const eatClip = gltf.animations.find((a) => /^eating$/i.test(a.name)) ?? null;
-      const rearClip = gltf.animations.find((a) => /^rear$/i.test(a.name)) ?? null;
+      const idleClip = idleAnimGltf?.animations?.[0] ?? gltf.animations.find((a) => /idle/i.test(a.name)) ?? gltf.animations[0] ?? null;
+      const walkClip = walkAnimGltf?.animations?.[0] ?? gltf.animations.find((a) => /walk/i.test(a.name)) ?? null;
+      const trotClip = trotAnimGltf?.animations?.[0] ?? gltf.animations.find((a) => /trot/i.test(a.name)) ?? null;
+      const runClip = gallopAnimGltf?.animations?.[0] ?? gltf.animations.find((a) => /gallop|run/i.test(a.name)) ?? null;
+      const eatClip = grazeAnimGltf?.animations?.[0] ?? gltf.animations.find((a) => /graze|eat/i.test(a.name)) ?? null;
+      const rearClip = rearAnimGltf?.animations?.[0] ?? gltf.animations.find((a) => /rear/i.test(a.name)) ?? null;
       const rideClip = rideGltf?.animations?.[0] ?? null;
       const npcIdleClip = npcIdleGltf?.animations?.[0] ?? null;
-      const drinkClip = eatClip ?? drinkGltf?.animations?.[0] ?? null;
-      const lookClip = lookGltf?.animations?.[0] ?? null;
-      const nodClip = rearClip ?? nodGltf?.animations?.[0] ?? null;
+      const drinkClip = eatClip;
+      const lookClip = null;
+      const nodClip = rearClip;
 
       for (let i = 0; i < count; i++) {
         const cfg = data.spawns[i]!;
@@ -175,10 +191,10 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
           idleAction.play();
         }
 
-        const saddleBone = model.getObjectByName("spine_2") ?? model.getObjectByName("spine_02_010") ?? model.getObjectByName("spine_03_011") ?? undefined;
+        const saddleBone = model.getObjectByName("Saddle_17") ?? model.getObjectByName("Spine_18") ?? model.getObjectByName("spine_2") ?? model.getObjectByName("spine_02_010") ?? undefined;
         const rider = cfg.rider ? await attachHorseRider(root, i, rideClip, npcIdleClip).catch(() => undefined) : undefined;
         let reins: ReinStrip[] | undefined;
-        const headBone = model.getObjectByName("head") ?? model.getObjectByName("head_019");
+        const headBone = model.getObjectByName("Head_3") ?? model.getObjectByName("head") ?? model.getObjectByName("head_019");
         const bitL = model.getObjectByName("reins_04_l_067") ?? headBone;
         const bitR = model.getObjectByName("reins_04_r_070") ?? headBone;
         if (rider) {

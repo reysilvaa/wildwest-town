@@ -9,9 +9,11 @@
     "settlement_001": "/models/buildings/settlement/settlement_001.glb?v=1797792965",
     "sheriff_001": "/models/buildings/sheriff/sheriff_001.glb?v=1795698756",
     "stable_001": "/models/buildings/stable/stable_001.glb?v=1797793175",
-    "store_001": "/models/buildings/store/store_001.glb?v=1797794660"
+    "store_001": "/models/buildings/store/store_001.glb?v=1797794660",
+    "train_station_001": "/models/buildings/train_station_001.glb?v=1797796709"
   },
   "structures": {
+    "railway_water_tower": "/models/structures/railway_water_tower.glb?v=1797796714",
     "water_tower": "/models/structures/water_tower.glb?v=1795698757",
     "well": "/models/structures/well.glb?v=1795698757",
     "windmill": "/models/structures/windmill.glb?v=1795698757"
@@ -25,7 +27,12 @@
     "kit_farm_window": "/models/kit/kit_farm_window.glb?v=1797792959",
     "kit_porch_deck": "/models/kit/kit_porch_deck.glb?v=1797792591",
     "kit_porch_stairs": "/models/kit/kit_porch_stairs.glb?v=1797792591",
+    "kit_railway_shed": "/models/kit/kit_railway_shed.glb?v=1797796773",
+    "kit_railway_track": "/models/kit/kit_railway_track.glb?v=1797796759",
     "kit_sign_saloon": "/models/kit/kit_sign_saloon.glb?v=1797792592",
+    "kit_station_cargo": "/models/kit/kit_station_cargo.glb?v=1797796771",
+    "kit_train_cars": "/models/kit/kit_train_cars.glb?v=1797796755",
+    "kit_train_locomotive": "/models/kit/kit_train_locomotive.glb?v=1797796745",
     "kit_western_house": "/models/kit/kit_western_house.glb?v=1797794660",
     "kit_window_saloon": "/models/kit/kit_window_saloon.glb?v=1797792592"
   },
@@ -41,7 +48,7 @@
     "telegraph_pole": "/models/props/telegraph_pole.glb?v=1795698757"
   },
   "animals": {
-    "horse": "/models/animal/horse.glb?v=1797773170"
+    "horse": "/models/animal/horse.glb?v=1797796466"
   },
   "environment": {
     "cloud": "/models/environment/cloud.glb?v=1795698757",
@@ -69,7 +76,7 @@
       "pistol_idle_001": "/models/animations/npc/pistol_idle_001.glb?v=1797790676",
       "pistol_reload_001": "/models/animations/npc/pistol_reload_001.glb?v=1797776323",
       "pistol_shoot_001": "/models/animations/npc/pistol_shoot_001.glb?v=1797790676",
-      "pistol_walk_001": "/models/animations/npc/pistol_walk_001.glb?v=1797788295",
+      "pistol_walk_001": "/models/animations/npc/pistol_walk_001.glb?v=1797796299",
       "ride_001": "/models/animations/npc/ride_001.glb?v=1797776324",
       "run_001": "/models/animations/npc/run_001.glb?v=1797776324",
       "sit_001": "/models/animations/npc/sit_001.glb?v=1797776324",
@@ -83,13 +90,19 @@
       "wave_003": "/models/animations/npc/wave_003.glb?v=1797776324"
     },
     "horse": {
-      "drink_001": "/models/animations/horse/drink_001.glb?v=1797703414",
-      "eat_001": "/models/animations/horse/eat_001.glb?v=1797771593",
-      "gallop_001": "/models/animations/horse/gallop_001.glb?v=1797771592",
-      "look_001": "/models/animations/horse/look_001.glb?v=1797703414",
-      "nod_001": "/models/animations/horse/nod_001.glb?v=1797703414",
-      "rear_001": "/models/animations/horse/rear_001.glb?v=1797771595",
-      "trot_001": "/models/animations/horse/trot_001.glb?v=1797771591"
+      "gallop": "/models/animations/horse/gallop.glb?v=1797796422",
+      "graze_loop": "/models/animations/horse/graze_loop.glb?v=1797796423",
+      "harness_start": "/models/animations/horse/harness_start.glb?v=1797796424",
+      "harness_stop": "/models/animations/horse/harness_stop.glb?v=1797796425",
+      "harness_trot": "/models/animations/horse/harness_trot.glb?v=1797796425",
+      "harness_walk": "/models/animations/horse/harness_walk.glb?v=1797796426",
+      "idle_headtail": "/models/animations/horse/idle_headtail.glb?v=1797796436",
+      "kick_back": "/models/animations/horse/kick_back.glb?v=1797796437",
+      "rear": "/models/animations/horse/rear.glb?v=1797796438",
+      "spook_bolt": "/models/animations/horse/spook_bolt.glb?v=1797796439",
+      "trot": "/models/animations/horse/trot.glb?v=1797796439",
+      "turn_left_90": "/models/animations/horse/turn_left_90.glb?v=1797796441",
+      "turn_right_90": "/models/animations/horse/turn_right_90.glb?v=1797796442"
     }
   },
   "npc": {
