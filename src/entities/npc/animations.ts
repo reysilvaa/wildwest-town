@@ -25,11 +25,13 @@ export async function getSharedNPCAnimations(): Promise<Map<string, THREE.Animat
     const map = new Map<string, THREE.AnimationClip[]>([
       ["Idle", []],
       ["Walk", []],
+      ["Run", []],
       ["Wave", []],
     ]);
     const groups: Array<[string, string[]]> = [
       ["Idle", Object.entries(animations.npc).filter(([k]) => k.startsWith("idle")).map(([, u]) => u)],
       ["Walk", Object.entries(animations.npc).filter(([k]) => k.startsWith("walk")).map(([, u]) => u)],
+      ["Run", Object.entries(animations.npc).filter(([k]) => k.startsWith("run")).map(([, u]) => `${u}?v=2`)],
       ["Wave", Object.entries(animations.npc).filter(([k]) => k.startsWith("wave")).map(([, u]) => u)],
     ];
 

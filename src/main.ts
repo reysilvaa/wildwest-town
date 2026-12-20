@@ -131,7 +131,7 @@ const npcControl = initNPCControl({
   controls,
   npcs,
   getExtraNPCs: horses.getRiders,
-  getHorsePositions: horses.getPositions,
+  getHorseColliders: horses.getColliders,
   getDynamicBoxes: () => {
     const b = stagecoach.getColliderBox();
     return b ? [b] : [];

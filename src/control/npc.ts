@@ -4,6 +4,7 @@ import { CrowdWorld } from "@/core/crowd.js";
 import { CombatSystem } from "@/gameplay/combat.js";
 import { AimWalkMovement, BaseMovement, RunMovement, WalkMovement, type LocomotionMode } from "@/gameplay/locomotion.js";
 import type { TownCameraControls } from "@/core/scene.js";
+import type { HorseCollider } from "@/entities/horse/horse.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import type { NPCModel } from "@/entities/npc/modular.js";
 
@@ -11,7 +12,7 @@ export interface NPCControlOptions {
   controls: TownCameraControls;
   npcs: readonly NPCController[];
   getExtraNPCs?: () => readonly NPCController[];
-  getHorsePositions?: () => readonly THREE.Vector3[];
+  getHorseColliders?: () => readonly HorseCollider[];
   getDynamicBoxes?: () => readonly THREE.Box3[];
   onToggleMount?: (pos: THREE.Vector3, riderModel?: NPCModel) => boolean;
   getMountedHorsePose?: () => { position: THREE.Vector3; rotationY: number; speed: number } | null;
@@ -86,7 +87,10 @@ export class NPCControl {
     this.bar.classList.toggle("flex", Boolean(npc));
     if (npc) {
       CrowdWorld.getInstance().removeAgent(npc.id);
-      if (npc.model) npc.model.root.rotation.order = "YXZ";
+      if (npc.model) {
+        npc.model.root.visible = true;
+        npc.model.root.rotation.order = "YXZ";
+      }
       const p = npc.getPosition();
       const rot = npc.model?.root.rotation.y ?? 0;
       this.camPos.set(p.x - Math.sin(rot) * 4.5, p.y + 2.5, p.z - Math.cos(rot) * 4.5);
@@ -134,11 +138,17 @@ export class NPCControl {
       const op = o.getPosition();
       if (Math.hypot(x - op.x, z - op.z) < 0.72) return true;
     }
-    const horses = this.opts.getHorsePositions?.();
+    const horses = this.opts.getHorseColliders?.();
     if (horses) {
       for (let i = 0; i < horses.length; i++) {
-        const hp = horses[i]!;
-        if (Math.hypot(x - hp.x, z - hp.z) < 1.15) return true;
+        const h = horses[i]!;
+        const dx = x - h.position.x;
+        const dz = z - h.position.z;
+        const cos = Math.cos(h.rotationY);
+        const sin = Math.sin(h.rotationY);
+        const localX = dx * cos - dz * sin;
+        const localZ = dx * sin + dz * cos;
+        if (Math.abs(localX) < 0.52 && Math.abs(localZ) < 0.92) return true;
       }
     }
     const dynBoxes = this.opts.getDynamicBoxes?.();
@@ -164,7 +174,7 @@ export class NPCControl {
 
     const model = this.target.model;
     const root = model.root;
-    this.target.pause(0.4);
+    this.target.pause(0.4, true);
 
     const fwd = (isPressed("w") || isPressed("arrowup") ? 1 : 0) - (isPressed("s") || isPressed("arrowdown") ? 1 : 0);
     const turn = (isPressed("a") || isPressed("arrowleft") ? 1 : 0) - (isPressed("d") || isPressed("arrowright") ? 1 : 0);

@@ -42,6 +42,7 @@
       "idle_003": "/models/animations/npc/idle_003.glb",
       "mount_001": "/models/animations/npc/mount_001.glb",
       "ride_001": "/models/animations/npc/ride_001.glb",
+      "run_001": "/models/animations/npc/run_001.glb",
       "walk_001": "/models/animations/npc/walk_001.glb",
       "walk_002": "/models/animations/npc/walk_002.glb",
       "walk_003": "/models/animations/npc/walk_003.glb",

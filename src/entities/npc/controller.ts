@@ -65,7 +65,7 @@ export interface NPCController {
   getCurrentBuilding: () => string | null;
   teleport: (x: number, y: number, z: number) => void;
   faceTarget: (targetPos: THREE.Vector3, duration?: number) => void;
-  pause: (duration: number) => void;
+  pause: (duration: number, keepAnim?: boolean) => void;
   knockdown: (duration?: number, impulseDir?: THREE.Vector3) => void;
   setStandoffPose: (mode: "none" | "ready" | "draw") => void;
   arriveFromGate: () => void;
@@ -105,6 +105,7 @@ export class NPC implements NPCController {
   private animAccum = Math.random() * 0.05;
   private readonly lastProgressPos = new THREE.Vector3();
   private pauseTimer = 0;
+  private pauseKeepAnim = false;
   private knockdownTimer = 0;
   private isFallen = false;
   private activeRagdoll: NPCRagdoll | null = null;
@@ -443,7 +444,8 @@ export class NPC implements NPCController {
         this.faceTimer -= dt;
         this.turnToward(this.forcedFaceTarget, 6 * dt);
       }
-      this.fadeToAction("Idle", 0.25);
+      if (!this.pauseKeepAnim) this.fadeToAction("Idle", 0.25);
+      if (this.pauseTimer <= 0) this.pauseKeepAnim = false;
       this.syncPosition(dt);
       return;
     }
@@ -732,8 +734,9 @@ export class NPC implements NPCController {
     this.advanceToNextActivity();
   }
 
-  public pause(duration: number): void {
+  public pause(duration: number, keepAnim = false): void {
     this.pauseTimer = Math.max(this.pauseTimer, duration);
+    if (keepAnim) this.pauseKeepAnim = true;
   }
 
   public knockdown(duration = 6.5, impulseDir?: THREE.Vector3): void {

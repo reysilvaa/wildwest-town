@@ -67,10 +67,16 @@ interface HorseInstance extends HorseAnimState {
   stuckTimer: number;
 }
 
+export interface HorseCollider {
+  position: THREE.Vector3;
+  rotationY: number;
+}
+
 export interface HorseSystem {
   update: (dt: number, npcs?: readonly NPCController[]) => void;
   getRiders: () => readonly NPCController[];
   getPositions: () => THREE.Vector3[];
+  getColliders: () => HorseCollider[];
   togglePlayerMount: (refPos: THREE.Vector3, riderModel?: NPCModel) => boolean;
   getPlayerHorsePose: () => { position: THREE.Vector3; rotationY: number; speed: number } | null;
 }
@@ -654,6 +660,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
     update,
     getRiders: () => riders,
     getPositions: () => horses.map((h) => h.root.position),
+    getColliders: () => horses.map((h) => ({ position: h.root.position, rotationY: h.root.rotation.y })),
     togglePlayerMount,
     getPlayerHorsePose,
   };
