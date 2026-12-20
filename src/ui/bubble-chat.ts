@@ -267,8 +267,10 @@ export class BubbleChatManager {
         continue;
       }
 
-      const screenX = (this.tempPos.x * 0.5 + 0.5) * width;
-      const screenY = (-(this.tempPos.y * 0.5) + 0.5) * height;
+      const rawX = (this.tempPos.x * 0.5 + 0.5) * width;
+      const rawY = (-(this.tempPos.y * 0.5) + 0.5) * height;
+      const screenX = Math.max(56, Math.min(width - 210, rawX));
+      const screenY = Math.max(108, Math.min(height - 24, rawY));
 
       const scale = Math.max(0.68, Math.min(1.08, 1.15 - dist * 0.016));
 

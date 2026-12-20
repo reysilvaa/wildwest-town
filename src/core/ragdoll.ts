@@ -164,19 +164,19 @@ export async function createNPCRagdoll(
     }
   };
 
-  // Full natural shoulder range (PI) so the raised shooting arm drops flat onto the sand (not clamped to draw pose)
-  addLimb(bChest, lArm, lFore, lHand, 0.07, 0.055, 2.5, 1.5, Math.PI, 1.35);
-  addLimb(bChest, rArm, rFore, rHand, 0.07, 0.055, 2.5, 1.5, Math.PI, 1.35);
-  addLimb(bHips, lUpLeg, lLeg, lFoot, 0.09, 0.07, 3.0, 1.5, 1.15, 1.05);
-  addLimb(bHips, rUpLeg, rLeg, rFoot, 0.09, 0.07, 3.0, 1.5, 1.15, 1.05);
+  // Full natural limb ranges so legs fold onto the sand instead of clipping underground
+  addLimb(bChest, lArm, lFore, lHand, 0.07, 0.055, 2.5, 1.5, Math.PI, 1.45);
+  addLimb(bChest, rArm, rFore, rHand, 0.07, 0.055, 2.5, 1.5, Math.PI, 1.45);
+  addLimb(bHips, lUpLeg, lLeg, lFoot, 0.09, 0.07, 3.0, 1.5, 1.85, 1.65);
+  addLimb(bHips, rUpLeg, rLeg, rFoot, 0.09, 0.07, 3.0, 1.5, 1.85, 1.65);
 
   const hipsRestQ = hips.quaternion.clone();
   const headRestQ = head?.quaternion.clone() ?? null;
   const headTiltSide = (Math.random() < 0.5 ? 1 : -1) * (0.22 + Math.random() * 0.14);
 
   const dir = impulseDir?.clone().setY(0).normalize() ?? new THREE.Vector3(0, 0, -1).applyQuaternion(npcRoot.quaternion);
-  bChest.applyImpulse({ x: dir.x * 34, y: 1.5, z: dir.z * 34 }, true);
-  bHips.applyImpulse({ x: dir.x * 14, y: -3.0, z: dir.z * 14 }, true);
+  bChest.applyImpulse({ x: dir.x * 42, y: -1.0, z: dir.z * 42 }, true);
+  bHips.applyImpulse({ x: dir.x * 10, y: 0.0, z: dir.z * 10 }, true);
 
   // Nudge raised shooting arm outward & down so it never balances straight up in the air
   const rightSide = new THREE.Vector3(-dir.z, 0, dir.x);
@@ -260,14 +260,18 @@ export async function createNPCRagdoll(
 
     const ht = bHips.translation();
     const ct = bChest.translation();
+    // Prevent torso from balancing upright above fallen hips (causes legs to clip underground)
+    if (elapsed > 0.25 && elapsed < 1.8 && ct.y - ht.y > 0.22) {
+      bChest.applyImpulse({ x: dir.x * 3.5, y: -2.5, z: dir.z * 3.5 }, true);
+    }
     if (hips.parent) {
       hips.parent.updateWorldMatrix(true, false);
       const localGroundY = getGroundHeightOnly(ht.x, ht.z);
-      _pA.set(ht.x, Math.max(localGroundY + 0.10, ht.y), ht.z);
+      _pA.set(ht.x, Math.max(localGroundY + 0.14, ht.y), ht.z);
       hips.parent.worldToLocal(_pA);
       hips.position.copy(_pA);
       _tgt.set(ct.x - ht.x, ct.y - ht.y, ct.z - ht.z);
-      aimBoneWorld(hips, chest, _tgt, hipsRestQ, 1.9, 0.72);
+      aimBoneWorld(hips, chest, _tgt, hipsRestQ, 2.2, 0.72);
     }
 
     if (head && headRestQ) {

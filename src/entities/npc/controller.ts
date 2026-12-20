@@ -72,7 +72,8 @@ export interface NPCController {
   isPaused: () => boolean;
 }
 
-import { applyNPCStandoffPose, getSharedNPCAnimations } from "@/entities/npc/animations.js";
+import { applyNPCStandoffPose, applyNPCTurnLead, getSharedNPCAnimations, setNPCRevolverVisible } from "@/entities/npc/animations.js";
+import { RDR_LOCOMOTION_CONFIG } from "@/constants/game.js";
 
 interface NPCDataPayload {
   activities?: { name: string; description: string; spot: [number, number, number]; facingAngle: number; duration: number; zone?: NPCZone }[];
@@ -495,6 +496,23 @@ export class NPC implements NPCController {
         this.currentPos.x = ap.x;
         this.currentPos.z = ap.z;
 
+        // Solid cylinder separation against all other visible living NPCs (including player-controlled NPC)
+        const others = this.otherNPCsRef();
+        const minSep = RDR_LOCOMOTION_CONFIG.separationRadius;
+        for (let j = 0; j < others.length; j++) {
+          const other = others[j]!;
+          if (other.id === this.id || !other.model?.root.visible || other.getState() === "DEAD") continue;
+          const op = other.getPosition();
+          const sdx = this.currentPos.x - op.x;
+          const sdz = this.currentPos.z - op.z;
+          const sDist = Math.hypot(sdx, sdz);
+          if (sDist > 1e-4 && sDist < minSep) {
+            const push = (minSep - sDist) * Math.min(1, RDR_LOCOMOTION_CONFIG.separationPush * dt);
+            this.currentPos.x += (sdx / sDist) * push;
+            this.currentPos.z += (sdz / sDist) * push;
+          }
+        }
+
         const distToGoal = Math.hypot(this.currentDest.x - ap.x, this.currentDest.z - ap.z);
         if (distToGoal < (this.state === "LEAVING" ? 2.4 : 1.15)) {
           this.crowdWorld.stopAgent(this.id);
@@ -513,19 +531,29 @@ export class NPC implements NPCController {
             return;
           }
           this.state = "ACTIVITY";
-          this.fadeToAction("Idle", 0.35);
           const curAct = this.activities[this.currentActivityIndex];
+          const actText = `${curAct?.name ?? ""} ${curAct?.description ?? ""}`.toLowerCase();
+          const actAnim = /sit|bench|rest|drink|saloon/i.test(actText) && this.model.animations.has("Sit")
+            ? "Sit"
+            : /work|wood|chop|hammer|yard|porch|guitar|music|ranch|wagon/i.test(actText) && this.model.animations.has("Work")
+              ? "Work"
+              : "Idle";
+          this.fadeToAction(actAnim, 0.35);
           this.stateTimer = (curAct ? curAct.duration : 6.0) * 1.6;
         } else {
           const speedSq = av.x * av.x + av.z * av.z;
           if (speedSq > 0.06) {
             const moveAngle = Math.atan2(av.x, av.z);
             this.targetRotation.setFromAxisAngle(this.yAxis, moveAngle);
-            this.model.root.quaternion.slerp(this.targetRotation, Math.min(1, 7 * dt));
+            this.model.root.quaternion.slerp(this.targetRotation, Math.min(1, 4.5 * dt));
+            const curYaw = new THREE.Euler().setFromQuaternion(this.model.root.quaternion, "YXZ").y;
+            let yawDiff = moveAngle - curYaw;
+            while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
+            while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
+            applyNPCTurnLead(this.model.root, THREE.MathUtils.clamp(yawDiff * 1.4, -1, 1), 0);
             this.fadeToAction("Walk", 0.2);
             if (this.activeAction && this.currentActionName === "Walk") {
-              const baseSpeed = this.options.walkSpeed ?? 1.65;
-              this.activeAction.setEffectiveTimeScale(Math.max(0.65, Math.min(1.65, Math.sqrt(speedSq) / (baseSpeed * 0.85))));
+              this.activeAction.setEffectiveTimeScale(Math.max(0.55, Math.min(1.85, Math.sqrt(speedSq) / 1.25)));
             }
           } else {
             this.fadeToAction("Idle", 0.2);
@@ -719,6 +747,7 @@ export class NPC implements NPCController {
 
   public setStandoffPose(mode: "none" | "ready" | "draw"): void {
     this.standoffPose = mode;
+    if (this.model) setNPCRevolverVisible(this.model.root, mode !== "none");
   }
 
   public arriveFromGate(): void {

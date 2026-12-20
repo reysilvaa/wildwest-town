@@ -6,3 +6,6 @@ dist
 .env.*
 !.env.example
 temp
+exported-model*.glb
+retargeted_animations*.glb
+*.blend

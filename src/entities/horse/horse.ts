@@ -13,7 +13,7 @@ import type { NPCModel } from "@/entities/npc/modular.js";
 import { QUALITY } from "@/core/quality.js";
 import { createReinStrip, updateReinStrip, type ReinStrip } from "@/entities/horse/reins.js";
 import {
-  applyHorseGallop,
+  applyHorseTurnLook,
   cacheHorseBones,
   cacheRiderBones,
   OVERLAY_BONE_NAMES,
@@ -59,12 +59,14 @@ interface HorseInstance extends HorseAnimState {
   reins?: ReinStrip[];
   idleAction: THREE.AnimationAction | null;
   walkAction: THREE.AnimationAction | null;
+  runAction: THREE.AnimationAction | null;
   patrol?: [number, number][];
   speed: number;
   curSpeed: number;
   waypointIdx: number;
   pauseTimer: number;
   stuckTimer: number;
+  turnBlend: number;
 }
 
 export interface HorseCollider {
@@ -122,13 +124,17 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
       const normScale = rawHeight > 0.001 ? TARGET_HEIGHT / rawHeight : 0.01;
       const yOffset = -baseBox.min.y * normScale;
 
-      const idleClip = gltf.animations.find((a) => /idle/i.test(a.name)) ?? gltf.animations[0] ?? null;
-      const walkClip = gltf.animations.find((a) => /walk/i.test(a.name)) ?? null;
+      const idleClip = gltf.animations.find((a) => /^idle$/i.test(a.name)) ?? gltf.animations.find((a) => /idle/i.test(a.name)) ?? gltf.animations[0] ?? null;
+      const walkClip = gltf.animations.find((a) => /^walk$/i.test(a.name)) ?? gltf.animations.find((a) => /walk/i.test(a.name)) ?? null;
+      const trotClip = gltf.animations.find((a) => /^trot$/i.test(a.name)) ?? null;
+      const runClip = gltf.animations.find((a) => /^run$/i.test(a.name)) ?? null;
+      const eatClip = gltf.animations.find((a) => /^eating$/i.test(a.name)) ?? null;
+      const rearClip = gltf.animations.find((a) => /^rear$/i.test(a.name)) ?? null;
       const rideClip = rideGltf?.animations?.[0] ?? null;
       const npcIdleClip = npcIdleGltf?.animations?.[0] ?? null;
-      const drinkClip = drinkGltf?.animations?.[0] ?? null;
+      const drinkClip = eatClip ?? drinkGltf?.animations?.[0] ?? null;
       const lookClip = lookGltf?.animations?.[0] ?? null;
-      const nodClip = nodGltf?.animations?.[0] ?? null;
+      const nodClip = rearClip ?? nodGltf?.animations?.[0] ?? null;
 
       for (let i = 0; i < count; i++) {
         const cfg = data.spawns[i]!;
@@ -153,23 +159,25 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
 
         const mixer = new THREE.AnimationMixer(model);
         const idleAction = idleClip ? mixer.clipAction(idleClip) : null;
-        const walkAction = walkClip ? mixer.clipAction(walkClip) : null;
+        const speed = cfg.speed ?? 1.65;
+        const moveClip = speed > 3.5 && runClip ? runClip : speed > 2.2 && trotClip ? trotClip : walkClip;
+        const walkAction = moveClip ? mixer.clipAction(moveClip) : null;
+        const runAction = runClip ? mixer.clipAction(runClip) : null;
 
         const isPatrol = Boolean(cfg.patrol?.length && walkAction);
-        const speed = cfg.speed ?? 1.65;
         if (isPatrol && walkAction) {
           walkAction.timeScale = speed > 3.0 ? 1.0 : speed / 1.65;
-          walkAction.setEffectiveWeight(speed > 3.0 ? 0.25 : 1.0);
+          walkAction.setEffectiveWeight(1.0);
           walkAction.play();
         } else if (idleAction) {
           idleAction.time = Math.random() * (idleClip?.duration ?? 1);
           idleAction.play();
         }
 
-        const saddleBone = model.getObjectByName("spine_02_010") ?? model.getObjectByName("spine_03_011") ?? undefined;
+        const saddleBone = model.getObjectByName("spine_2") ?? model.getObjectByName("spine_02_010") ?? model.getObjectByName("spine_03_011") ?? undefined;
         const rider = cfg.rider ? await attachHorseRider(root, i, rideClip, npcIdleClip).catch(() => undefined) : undefined;
         let reins: ReinStrip[] | undefined;
-        const headBone = model.getObjectByName("head_019");
+        const headBone = model.getObjectByName("head") ?? model.getObjectByName("head_019");
         const bitL = model.getObjectByName("reins_04_l_067") ?? headBone;
         const bitR = model.getObjectByName("reins_04_r_070") ?? headBone;
         if (rider) {
@@ -242,6 +250,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
           reins,
           idleAction,
           walkAction,
+          runAction,
           baseYOffset: yOffset,
           model,
           bones: cacheHorseBones(model),
@@ -251,6 +260,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
           waypointIdx: 0,
           pauseTimer: 0,
           stuckTimer: 0,
+          turnBlend: 0,
           phase: Math.random() * Math.PI * 2,
         };
         horses.push(horseInst);
@@ -438,20 +448,24 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         const absSpd = Math.abs(h.curSpeed);
         const targetLean = Math.max(-0.16, Math.min(0.16, turn * (absSpd / 6.0) * 0.16));
         h.model.rotation.z += (targetLean - h.model.rotation.z) * Math.min(1, 6 * dt);
+        h.turnBlend += (turn - h.turnBlend) * Math.min(1, 7 * dt);
 
-        if (res.moved) {
-          h.root.position.set(res.x, getGroundHeightOnly(res.x, res.z), res.z);
+        const isTurningInPlace = !res.moved && turn !== 0;
+        if (res.moved || isTurningInPlace) {
+          if (res.moved) h.root.position.set(res.x, getGroundHeightOnly(res.x, res.z), res.z);
           if (h.walkAction && !h.walkAction.isRunning()) {
             h.idleAction?.fadeOut(0.2);
             h.walkAction.reset().fadeIn(0.2).play();
           }
-          if (absSpd > 1.2 && options.onHoofDust) {
+          if (res.moved && absSpd > 1.2 && options.onHoofDust) {
             const backX = h.root.position.x - Math.sin(h.root.rotation.y) * 0.7;
             const backZ = h.root.position.z - Math.cos(h.root.rotation.y) * 0.7;
             options.onHoofDust(backX, h.root.position.y, backZ, Math.min(2.2, absSpd / 2.2));
           }
-          closestMovingDist = 0.5;
-          closestMovingSpeed = absSpd;
+          if (res.moved) {
+            closestMovingDist = 0.5;
+            closestMovingSpeed = absSpd;
+          }
         } else if (h.idleAction && !h.idleAction.isRunning()) {
           h.walkAction?.fadeOut(0.25);
           h.idleAction.reset().fadeIn(0.25).play();
@@ -459,12 +473,19 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
 
         const isMoving = absSpd > 0.25;
         const gallop = isMoving ? smoothstep((absSpd - 2.4) / 2.8) : 0;
+        const wantRun = isMoving && gallop > 0.35 && Boolean(h.runAction);
+        if (wantRun && h.runAction && !h.runAction.isRunning()) {
+          h.walkAction?.fadeOut(0.2);
+          h.runAction.reset().fadeIn(0.2).play();
+        } else if (!wantRun && (res.moved || isTurningInPlace) && h.runAction?.isRunning()) {
+          h.runAction.fadeOut(0.2);
+          h.walkAction?.reset().fadeIn(0.2).play();
+        }
         h.phase += dt * (isMoving ? 5.2 + gallop * 2.8 : 1.8);
-        h.mixer.timeScale = isMoving ? Math.max(0.5, Math.min(1.7, absSpd / 1.8)) : 1.0;
-        if (isMoving && h.walkAction) h.walkAction.setEffectiveWeight(1 - 0.75 * gallop);
+        h.mixer.timeScale = isMoving ? Math.max(0.65, Math.min(1.6, absSpd / (wantRun ? 4.2 : 1.8))) : isTurningInPlace ? 0.85 : 1.0;
         h.mixer.update(dt);
-        applyHorseGallop(h, gallop);
-        if (!isMoving) updateHorseOverlay(h, dt);
+        applyHorseTurnLook(h, h.turnBlend);
+        if (!isMoving && !isTurningInPlace) updateHorseOverlay(h, dt);
         // Same seated rider pipeline as autonomous riders
         if (h.riderRoot && h.saddleBone) {
           syncRiderToSaddle(h.root, h.saddleBone, h.riderRoot, h.phase, isMoving, gallop);
@@ -482,10 +503,8 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
       const isWalking = Boolean(h.patrol?.length && h.pauseTimer <= 0 && h.mountState === "mounted");
       const gallop = isWalking ? smoothstep((h.curSpeed - 2.0) / 1.8) : 0;
       h.phase += dt * (isWalking ? 5.2 + gallop * 2.3 : 1.8);
-      h.mixer.timeScale = isWalking ? Math.max(0.45, Math.min(1.4, h.curSpeed / 1.65)) : 1.0;
-      if (isWalking && h.walkAction) h.walkAction.setEffectiveWeight(1 - 0.75 * gallop);
+      h.mixer.timeScale = isWalking ? Math.max(0.55, Math.min(1.35, h.curSpeed / (h.speed > 3.5 ? 4.0 : 1.8))) : 1.0;
       h.mixer.update(dt);
-      applyHorseGallop(h, gallop);
       if (!isWalking) updateHorseOverlay(h, dt);
 
       // 2-phase biomechanical mount / dismount animation (lean forward + swing right leg over rump + slide down)

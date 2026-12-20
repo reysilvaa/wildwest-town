@@ -59,8 +59,8 @@ export function syncRiderToSaddle(
 ): void {
   saddleBone.getWorldPosition(_saddlePos);
   horseRoot.worldToLocal(_saddlePos);
-  const bob = isMoving ? Math.sin(phase * 2) * (0.018 + gallop * 0.014) : Math.sin(phase * 0.5) * 0.006;
-  riderRoot.position.set(_saddlePos.x, _saddlePos.y - 0.60 + bob, _saddlePos.z + 0.03);
+  const bob = isMoving ? Math.sin(phase * 2) * (0.015 + gallop * 0.012) : Math.sin(phase * 0.5) * 0.005;
+  riderRoot.position.set(_saddlePos.x, _saddlePos.y - 0.50 + bob, _saddlePos.z + 0.05);
 }
 
 export function ejectRiderRagdoll(

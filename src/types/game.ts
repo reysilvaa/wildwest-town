@@ -8,9 +8,12 @@ export interface MoveResult {
   rotY: number;
   speed: number;
   leanAngle: number;
+  bankAngle: number;
+  turnNorm: number;
   mode: LocomotionMode;
   animScale: number;
   moved: boolean;
+  turningInPlace: boolean;
 }
 
 export interface SavedProp {

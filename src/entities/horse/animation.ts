@@ -2,15 +2,11 @@ import * as THREE from "three";
 import { aimBoneLocal } from "@/core/rig.js";
 
 export const OVERLAY_BONE_NAMES = [
-  "neck_01_014",
-  "neck_02_015",
-  "neck_03_016",
-  "neck_04_017",
-  "neck_05_018",
-  "head_019",
-  "jaw_020",
-  "ear_01_l_051",
-  "ear_01_r_055",
+  "spine_5",
+  "spine_6",
+  "head",
+  "ear_1_l",
+  "ear_1_r",
 ] as const;
 
 export interface HorseBones {
@@ -25,6 +21,7 @@ export interface HorseBones {
   uLegR?: THREE.Object3D;
   lLegR?: THREE.Object3D;
   neck?: THREE.Object3D;
+  head?: THREE.Object3D;
   tail?: THREE.Object3D;
 }
 
@@ -42,26 +39,42 @@ export interface RiderBones {
   rArm?: THREE.Object3D;
   rForeArm?: THREE.Object3D;
   rHand?: THREE.Object3D;
+  lFingers: THREE.Object3D[];
+  rFingers: THREE.Object3D[];
+  lThumb: THREE.Object3D[];
+  rThumb: THREE.Object3D[];
 }
 
 export function cacheHorseBones(model: THREE.Object3D): HorseBones {
   return {
-    spine: model.getObjectByName("spine_02_010") ?? undefined,
-    pelvis: model.getObjectByName("pelvis_08") ?? undefined,
-    uArmL: model.getObjectByName("upperarm_l_0204") ?? undefined,
-    lArmL: model.getObjectByName("lowerarm_l_0205") ?? undefined,
-    uArmR: model.getObjectByName("upperarm_r_0270") ?? undefined,
-    lArmR: model.getObjectByName("lowerarm_r_0271") ?? undefined,
-    uLegL: model.getObjectByName("upperleg_l_0405") ?? undefined,
-    lLegL: model.getObjectByName("lowerleg_l_0406") ?? undefined,
-    uLegR: model.getObjectByName("upperleg_r_0474") ?? undefined,
-    lLegR: model.getObjectByName("lowerleg_r_0475") ?? undefined,
-    neck: model.getObjectByName("neck_01_014") ?? undefined,
-    tail: model.getObjectByName("tail_01_0367") ?? undefined,
+    spine: model.getObjectByName("spine_2") ?? model.getObjectByName("spine_02_010") ?? undefined,
+    pelvis: model.getObjectByName("hips") ?? model.getObjectByName("pelvis_08") ?? undefined,
+    uArmL: model.getObjectByName("front_humerus_l") ?? model.getObjectByName("upperarm_l_0204") ?? undefined,
+    lArmL: model.getObjectByName("front_leg_upper_l") ?? model.getObjectByName("lowerarm_l_0205") ?? undefined,
+    uArmR: model.getObjectByName("front_humerus_r") ?? model.getObjectByName("upperarm_r_0270") ?? undefined,
+    lArmR: model.getObjectByName("front_leg_upper_r") ?? model.getObjectByName("lowerarm_r_0271") ?? undefined,
+    uLegL: model.getObjectByName("back_leg_upper_l") ?? model.getObjectByName("upperleg_l_0405") ?? undefined,
+    lLegL: model.getObjectByName("back_leg_lower_l") ?? model.getObjectByName("lowerleg_l_0406") ?? undefined,
+    uLegR: model.getObjectByName("back_leg_upper_r") ?? model.getObjectByName("upperleg_r_0474") ?? undefined,
+    lLegR: model.getObjectByName("back_leg_lower_r") ?? model.getObjectByName("lowerleg_r_0475") ?? undefined,
+    neck: model.getObjectByName("spine_5") ?? model.getObjectByName("neck_01_014") ?? undefined,
+    head: model.getObjectByName("head") ?? model.getObjectByName("head_019") ?? undefined,
+    tail: model.getObjectByName("tail_1") ?? model.getObjectByName("tail_01_0367") ?? undefined,
   };
 }
 
 export function cacheRiderBones(riderRoot: THREE.Object3D): RiderBones {
+  const lFingers: THREE.Object3D[] = [];
+  const rFingers: THREE.Object3D[] = [];
+  const lThumb: THREE.Object3D[] = [];
+  const rThumb: THREE.Object3D[] = [];
+  riderRoot.traverse((o) => {
+    const n = o.name;
+    if (/^LeftHand(Index|Middle|Ring|Pinky)[123]_/i.test(n)) lFingers.push(o);
+    else if (/^RightHand(Index|Middle|Ring|Pinky)[123]_/i.test(n)) rFingers.push(o);
+    else if (/^LeftHandThumb[123]_/i.test(n)) lThumb.push(o);
+    else if (/^RightHandThumb[123]_/i.test(n)) rThumb.push(o);
+  });
   return {
     spine: riderRoot.getObjectByName("Spine_02") ?? undefined,
     lUpLeg: riderRoot.getObjectByName("LeftUpLeg_063") ?? undefined,
@@ -76,6 +89,10 @@ export function cacheRiderBones(riderRoot: THREE.Object3D): RiderBones {
     rArm: riderRoot.getObjectByName("RightArm_039") ?? undefined,
     rForeArm: riderRoot.getObjectByName("RightForeArm_040") ?? undefined,
     rHand: riderRoot.getObjectByName("RightHand_043") ?? undefined,
+    lFingers,
+    rFingers,
+    lThumb,
+    rThumb,
   };
 }
 
@@ -105,7 +122,7 @@ export function applyHorseGallop(h: HorseAnimState, weight: number): void {
   }
   const b = h.bones;
   const p = h.phase * 1.15;
-  m.position.y = h.baseYOffset + (0.5 + 0.5 * Math.sin(p)) * 0.10 * weight;
+  m.position.y = h.baseYOffset + Math.sin(p) * 0.035 * weight;
 
   if (b.spine) b.spine.rotation.z += Math.sin(p) * 0.11 * weight;
   if (b.pelvis) b.pelvis.rotation.z -= Math.sin(p) * 0.09 * weight;
@@ -130,6 +147,13 @@ export function applyHorseGallop(h: HorseAnimState, weight: number): void {
 
   if (b.neck) b.neck.rotation.z -= (0.10 + Math.sin(p) * 0.08) * weight;
   if (b.tail) b.tail.rotation.z += (0.30 + Math.sin(p * 2) * 0.06) * weight;
+}
+
+export function applyHorseTurnLook(h: HorseAnimState, turnAmount: number): void {
+  if (Math.abs(turnAmount) < 0.005) return;
+  const b = h.bones;
+  if (b.neck) b.neck.rotation.y += turnAmount * 0.30;
+  if (b.head) b.head.rotation.y += turnAmount * 0.24;
 }
 
 export function updateHorseOverlay(h: HorseAnimState, dt: number): void {
@@ -197,6 +221,18 @@ export function poseRider(
   aimBoneLocal(horseRoot, rb.lForeArm, rb.lHand, -0.14, handY, handZ);
   aimBoneLocal(horseRoot, rb.rArm, rb.rForeArm, -0.22, -0.80, 0.56);
   aimBoneLocal(horseRoot, rb.rForeArm, rb.rHand, 0.14, handY, handZ);
+
+  // Curl fingers into a natural rein-gripping fist
+  for (let i = 0; i < rb.lFingers.length; i++) rb.lFingers[i]!.rotation.z = 1.05;
+  for (let i = 0; i < rb.rFingers.length; i++) rb.rFingers[i]!.rotation.z = -1.05;
+  for (let i = 0; i < rb.lThumb.length; i++) {
+    rb.lThumb[i]!.rotation.x = 0.45;
+    rb.lThumb[i]!.rotation.z = 0.55;
+  }
+  for (let i = 0; i < rb.rThumb.length; i++) {
+    rb.rThumb[i]!.rotation.x = 0.45;
+    rb.rThumb[i]!.rotation.z = -0.55;
+  }
 }
 
 /**

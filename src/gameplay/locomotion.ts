@@ -1,17 +1,20 @@
 import * as THREE from "three";
 import { CollisionWorld } from "@/core/collision.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
-import { MOVEMENT_CONFIG } from "@/constants/game.js";
+import { MOVEMENT_CONFIG, RDR_LOCOMOTION_CONFIG } from "@/constants/game.js";
 import type { LocomotionMode, MoveResult } from "@/types/game.js";
 
 export type { LocomotionMode, MoveResult };
 
 /**
- * Base ground movement object encapsulating acceleration, turning, BVH sliding collision,
- * and exact surface height snapping. Extend to specialize Walk, Run, AimWalk, or Vehicle movement.
+ * RDR2-style weighted ground movement with 2D momentum inertia, angular acceleration/deceleration,
+ * speed-dependent turn arcs, centripetal banking, and BVH sliding collision.
  */
 export abstract class BaseMovement {
   protected curSpeed = 0;
+  protected velX = 0;
+  protected velZ = 0;
+  protected angVel = 0;
   protected readonly collision = CollisionWorld.getInstance();
 
   abstract readonly mode: LocomotionMode;
@@ -19,14 +22,25 @@ export abstract class BaseMovement {
   abstract readonly turnRate: number;
   abstract readonly leanTarget: number;
   readonly accel: number = MOVEMENT_CONFIG.WALK.accel;
+  readonly decel: number = MOVEMENT_CONFIG.WALK.decel;
   readonly radius: number = MOVEMENT_CONFIG.WALK.radius;
 
   public reset(): void {
     this.curSpeed = 0;
+    this.velX = 0;
+    this.velZ = 0;
+    this.angVel = 0;
   }
 
   public syncSpeed(speed: number): void {
     this.curSpeed = speed;
+  }
+
+  public syncState(other: BaseMovement): void {
+    this.curSpeed = other.curSpeed;
+    this.velX = other.velX;
+    this.velZ = other.velZ;
+    this.angVel = other.angVel;
   }
 
   public getSpeed(): number {
@@ -43,27 +57,61 @@ export abstract class BaseMovement {
     dt: number,
     isEntityBlocked?: (x: number, z: number) => boolean
   ): MoveResult {
-    const nextRotY = turn !== 0 ? rotY + turn * this.turnRate * dt : rotY;
-    const targetSpd = fwd === 0 ? 0 : this.maxSpeed * fwd;
-    this.curSpeed += (targetSpd - this.curSpeed) * Math.min(1, this.accel * dt);
-    const absSpd = Math.abs(this.curSpeed);
+    // 1. Speed-dependent angular velocity with inertia (no instant yaw snapping)
+    const speedRatio = Math.min(1, Math.hypot(this.velX, this.velZ) / Math.max(0.1, this.maxSpeed));
+    const effectiveTurnRate = THREE.MathUtils.lerp(RDR_LOCOMOTION_CONFIG.turnRateIdle, this.turnRate, speedRatio);
+    const targetAngVel = turn * effectiveTurnRate;
+    const angRate = Math.abs(targetAngVel) > Math.abs(this.angVel) ? RDR_LOCOMOTION_CONFIG.turnAccel : RDR_LOCOMOTION_CONFIG.turnDecel;
+    this.angVel += (targetAngVel - this.angVel) * Math.min(1, angRate * dt);
+    if (Math.abs(this.angVel) < 0.01 && turn === 0) this.angVel = 0;
 
-    if (absSpd <= 0.08) {
+    const nextRotY = rotY + this.angVel * dt;
+    const turnNorm = THREE.MathUtils.clamp(this.angVel / Math.max(0.1, effectiveTurnRate), -1, 1);
+
+    // 2. 2D momentum-driven acceleration/deceleration (slight carry-through drift on sharp turns & stop-plant)
+    const targetSpd = fwd === 0 ? 0 : this.maxSpeed * fwd;
+    const desVx = Math.sin(nextRotY) * targetSpd;
+    const desVz = Math.cos(nextRotY) * targetSpd;
+    const rate = fwd !== 0 ? this.accel : this.decel;
+    const alpha = Math.min(1, rate * dt);
+    this.velX += (desVx - this.velX) * alpha;
+    this.velZ += (desVz - this.velZ) * alpha;
+
+    const worldSpd = Math.hypot(this.velX, this.velZ);
+    const fwdDot = this.velX * Math.sin(nextRotY) + this.velZ * Math.cos(nextRotY);
+    this.curSpeed = fwdDot >= 0 ? worldSpd : -worldSpd;
+
+    const turningInPlace = worldSpd <= RDR_LOCOMOTION_CONFIG.stopPlantSpeed && Math.abs(this.angVel) > 0.35;
+    const bankAngle = THREE.MathUtils.clamp(
+      this.angVel * (worldSpd / Math.max(1.0, this.maxSpeed)) * RDR_LOCOMOTION_CONFIG.bankIntensity,
+      -0.18,
+      0.18
+    );
+
+    if (worldSpd <= RDR_LOCOMOTION_CONFIG.stopPlantSpeed) {
+      if (fwd === 0) {
+        this.velX = 0;
+        this.velZ = 0;
+        this.curSpeed = 0;
+      }
       return {
         x: pos.x,
         y: pos.y,
         z: pos.z,
         rotY: nextRotY,
-        speed: this.curSpeed,
+        speed: 0,
         leanAngle: 0,
-        mode: "Idle",
-        animScale: 1,
+        bankAngle: 0,
+        turnNorm,
+        mode: turningInPlace ? "Walk" : "Idle",
+        animScale: turningInPlace ? Math.max(0.45, Math.abs(turnNorm) * 0.72) : 1,
         moved: false,
+        turningInPlace,
       };
     }
 
-    const dx = Math.sin(nextRotY) * this.curSpeed * dt;
-    const dz = Math.cos(nextRotY) * this.curSpeed * dt;
+    const dx = this.velX * dt;
+    const dz = this.velZ * dt;
     const { x: nx, z: nz } = this.collision.moveWithSlide(pos.x, pos.y, pos.z, dx, dz, this.radius, isEntityBlocked);
     const ny = this.collision.getExactSurfaceHeight(nx, nz, pos.y, getGroundHeightOnly(nx, nz));
 
@@ -73,10 +121,13 @@ export abstract class BaseMovement {
       z: nz,
       rotY: nextRotY,
       speed: this.curSpeed,
-      leanAngle: this.leanTarget,
+      leanAngle: this.leanTarget * speedRatio,
+      bankAngle,
+      turnNorm,
       mode: this.mode,
-      animScale: this.getAnimScale(absSpd, this.curSpeed),
+      animScale: this.getAnimScale(worldSpd, this.curSpeed),
       moved: true,
+      turningInPlace: false,
     };
   }
 }
@@ -88,7 +139,7 @@ export class WalkMovement extends BaseMovement {
   readonly leanTarget: number = MOVEMENT_CONFIG.WALK.leanTarget;
 
   protected getAnimScale(absSpeed: number, signedSpeed: number): number {
-    return Math.max(0.45, absSpeed / 2.2) * (signedSpeed < 0 ? -0.85 : 1);
+    return Math.max(0.55, absSpeed / 1.35) * (signedSpeed < 0 ? -0.85 : 1);
   }
 }
 
@@ -98,7 +149,7 @@ export class RunMovement extends WalkMovement {
   override readonly leanTarget = MOVEMENT_CONFIG.RUN.leanTarget;
 
   protected override getAnimScale(absSpeed: number): number {
-    return Math.max(1.25, absSpeed / 2.8);
+    return Math.max(0.85, absSpeed / 3.8);
   }
 }
 
