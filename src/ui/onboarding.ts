@@ -29,6 +29,7 @@ export interface OnboardingOptions {
   npcs: readonly NPCController[];
   getBuildings: () => readonly InteractiveBuilding[];
   bubbleChat: BubbleChatManager;
+  onOpenTownBuilder?: () => void;
 }
 
 interface TourStep {
@@ -56,7 +57,7 @@ export interface OnboardingTour {
  * Comprehensive walkthrough.js-style spotlight tour covering 3D navigation, NPCs, conversations,
  * buildings, 3D inspector, dynamic weather/mud, solar-lunar cycle, audio, and settings.
  */
-export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleChat }: OnboardingOptions): OnboardingTour {
+export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleChat, onOpenTownBuilder }: OnboardingOptions): OnboardingTour {
   const root = document.createElement("div");
   root.className = "onb-root";
   root.setAttribute("role", "dialog");
@@ -299,6 +300,14 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
     const isLast = stepIdx === steps.length - 1;
     const dots = steps.map((_, i) => `<span class="onb-dot${i === stepIdx ? " active" : ""}"></span>`).join("");
 
+    const quickModes =
+      stepIdx === 0 && onOpenTownBuilder
+        ? `<div class="onb-actions" style="margin: 10px 0 6px; width: 100%; display: flex; gap: 8px;">
+            <button class="onb-btn primary" data-act="town-builder" style="flex: 1;">${renderIcon(Building2, 14)}Tata Layout Kota</button>
+            <button class="onb-btn" data-act="skip" style="flex: 1;">Jelajahi Kota</button>
+          </div>`
+        : "";
+
     card.innerHTML = `
       <div class="onb-head">
         <div class="onb-icon">${renderIcon(step.icon, 16)}</div>
@@ -309,12 +318,13 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
         <button class="onb-skip-x" data-act="skip" title="Skip Tour (Esc)">${renderIcon(X, 16)}</button>
       </div>
       <p class="onb-desc">${step.desc}</p>
+      ${quickModes}
       <div class="onb-foot">
         <div class="onb-dots">${dots}</div>
         <div class="onb-actions">
           <button class="onb-btn" data-act="skip">Skip</button>
           ${stepIdx > 0 ? `<button class="onb-btn" data-act="prev">${renderIcon(ChevronLeft, 13)}Back</button>` : ""}
-          <button class="onb-btn primary" data-act="next">${isLast ? "Mulai" : "Next"}${isLast ? "" : renderIcon(ChevronRight, 13)}</button>
+          <button class="onb-btn primary" data-act="next">${isLast ? "Mulai" : stepIdx === 0 ? "Tour" : "Next"}${isLast ? "" : renderIcon(ChevronRight, 13)}</button>
         </div>
       </div>
     `;
@@ -370,6 +380,10 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
     if (!btn) return;
     const act = btn.dataset.act;
     if (act === "skip") close();
+    else if (act === "town-builder") {
+      close();
+      onOpenTownBuilder?.();
+    }
     else if (act === "prev") goTo(stepIdx - 1);
     else if (act === "next") goTo(stepIdx + 1);
   });

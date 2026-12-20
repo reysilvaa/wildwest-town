@@ -70,7 +70,7 @@ const world = loadWorld(scene, controls, camera, renderer, buildingBoxes, {
       void initRagdollPhysics();
       void renderer.compileAsync(scene, camera);
     }, 60);
-    setTimeout(() => onboarding.startIfFirstVisit(), 450);
+    setTimeout(() => onboarding.start(true), 350);
   },
 });
 const clouds = initClouds(scene);
@@ -131,8 +131,15 @@ const conversations = initConversationManager(
   }
 );
 const photoMode = initPhotoMode(renderer.domElement, () => render(0));
-const propPlacer = initPropPlacer(scene, camera, renderer.domElement);
-const onboarding = initOnboarding({ camera, controls, npcs, getBuildings: world.getBuildings, bubbleChat });
+const propPlacer = initPropPlacer(scene, camera, renderer.domElement, { controls });
+const onboarding = initOnboarding({
+  camera,
+  controls,
+  npcs,
+  getBuildings: world.getBuildings,
+  bubbleChat,
+  onOpenTownBuilder: () => propPlacer.enterTownBuilder(true),
+});
 const npcControl = initNPCControl({
   controls,
   npcs,

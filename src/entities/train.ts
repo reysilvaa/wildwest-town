@@ -72,13 +72,13 @@ class RailwaySystem extends BaseWorldSystem {
   private async loadAssets(): Promise<void> {
     try {
       const manifest = await getModelsManifest();
-      const trackUrl = manifest.kit?.["kit_railway_track"];
-      const locoUrl = manifest.kit?.["kit_train_locomotive"];
-      const carsUrl = manifest.kit?.["kit_train_cars"];
+      const trackUrl = manifest.kit?.["railway_track_001"];
+      const locoUrl = manifest.kit?.["railway_locomotive_001"];
+      const carsUrl = manifest.kit?.["railway_cars_001"];
       const stationUrl = manifest.buildings?.["train_station_001"];
       const towerUrl = manifest.structures?.["railway_water_tower"];
-      const cargoUrl = manifest.kit?.["kit_station_cargo"];
-      const shedUrl = manifest.kit?.["kit_railway_shed"];
+      const cargoUrl = manifest.kit?.["railway_cargo_001"];
+      const shedUrl = manifest.kit?.["railway_shed_001"];
 
       const safeLoad = (url?: string) => (url ? loadGLTF(url).catch(() => null) : Promise.resolve(null));
       const [trackGltf, locoGltf, carsGltf, stationGltf, towerGltf, cargoGltf, shedGltf] = await Promise.all([
