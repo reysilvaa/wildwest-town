@@ -25,6 +25,7 @@ import { requestAIDialogue } from "@/services/ai-dialogue.js";
 import { initBuildingPanels } from "@/ui/building-panel.js";
 import { initInspector } from "@/ui/inspector.js";
 import { initPauseControl } from "@/ui/pause.js";
+import { initDevDebugMenu, type DevDebugController } from "@/ui/debug-overlay.js";
 import { initMobileExperience } from "@/ui/mobile.js";
 import { QUALITY } from "@/core/quality.js";
 import { initOnboarding } from "@/ui/onboarding.js";
@@ -224,12 +225,24 @@ let npcStepLeft = false;
 let rafId = 0;
 
 let stats: { update: () => void } | null = null;
+let devDebug: DevDebugController | null = null;
 if (import.meta.env.DEV) {
   import("stats-gl").then(({ default: Stats }) => {
     const s = new Stats({ trackGPU: true, trackHz: true });
     s.init(renderer);
     document.body.appendChild(s.dom);
     stats = s;
+  });
+  devDebug = initDevDebugMenu({
+    scene,
+    buildingBoxes,
+    getBuildings: world.getBuildings,
+    getDynamicBoxes: () => {
+      const b = stagecoach.getColliderBox();
+      return b ? [b] : [];
+    },
+    getHorseColliders: () => horses.getColliders(),
+    getNPCs: () => npcs,
   });
 }
 
@@ -309,6 +322,7 @@ function animate() {
   buildingPanels.update(camera);
   propPlacer.update();
   inspector.update(dt);
+  devDebug?.update();
   controls.update(dt);
 
   // Throttle dynamic shadow map updates based on hardware tier + runtime FPS

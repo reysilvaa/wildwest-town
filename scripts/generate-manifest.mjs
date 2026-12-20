@@ -15,8 +15,10 @@ function scanGlbs(relDir) {
       entries.push(...scanGlbs(subRel));
     } else if (dirent.name.toLowerCase().endsWith(".glb")) {
       const fullPath = path.join(fullDir, dirent.name);
-      if (fs.statSync(fullPath).size >= MIN_GLB_BYTES) {
-        entries.push({ key: path.basename(dirent.name, path.extname(dirent.name)), url: `/models/${subRel}` });
+      const stat = fs.statSync(fullPath);
+      if (stat.size >= MIN_GLB_BYTES) {
+        const ver = Math.floor(stat.mtimeMs / 1000);
+        entries.push({ key: path.basename(dirent.name, path.extname(dirent.name)), url: `/models/${subRel}?v=${ver}` });
       }
     }
   }
@@ -32,6 +34,7 @@ function toRecord(entries) {
 const manifest = {
   buildings: toRecord(scanGlbs("buildings")),
   structures: toRecord(scanGlbs("structures")),
+  kit: toRecord(scanGlbs("kit")),
   props: toRecord(scanGlbs("props")),
   animals: toRecord(scanGlbs("animal")),
   environment: toRecord(scanGlbs("environment")),

@@ -46,6 +46,14 @@ export class CollisionWorld {
     this.surfaceMeshes = meshes;
   }
 
+  public getStaticBoxes(): readonly THREE.Box3[] {
+    return this.staticBoxes;
+  }
+
+  public getWalkableSurfaces(): readonly WalkableSurface[] {
+    return this.walkableSurfaces;
+  }
+
   /**
    * Exact BVH-accelerated downward raycast onto real stairs, wooden porches, and props.
    * Falls back to walkableSurfaces / baseGroundY when no walkable mesh is directly underfoot.

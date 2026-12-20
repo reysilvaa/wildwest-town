@@ -1,126 +1,140 @@
 {
   "buildings": {
-    "bank_001": "/models/buildings/bank/bank_001.glb",
-    "church_001": "/models/buildings/church/church_001.glb",
-    "homestead_001": "/models/buildings/homestead/homestead_001.glb",
-    "hotel_001": "/models/buildings/hotel/hotel_001.glb",
-    "saloon_001": "/models/buildings/saloon/saloon_001.glb",
-    "saloon_002": "/models/buildings/saloon/saloon_002.glb",
-    "settlement_001": "/models/buildings/settlement/settlement_001.glb",
-    "sheriff_001": "/models/buildings/sheriff/sheriff_001.glb",
-    "store_001": "/models/buildings/store/store_001.glb"
+    "bank_001": "/models/buildings/bank/bank_001.glb?v=1795698756",
+    "church_001": "/models/buildings/church/church_001.glb?v=1795698756",
+    "homestead_001": "/models/buildings/homestead/homestead_001.glb?v=1797792962",
+    "hotel_001": "/models/buildings/hotel/hotel_001.glb?v=1795698756",
+    "saloon_001": "/models/buildings/saloon/saloon_001.glb?v=1797792634",
+    "saloon_002": "/models/buildings/saloon/saloon_002.glb?v=1795698756",
+    "settlement_001": "/models/buildings/settlement/settlement_001.glb?v=1797792965",
+    "sheriff_001": "/models/buildings/sheriff/sheriff_001.glb?v=1795698756",
+    "stable_001": "/models/buildings/stable/stable_001.glb?v=1797793175",
+    "store_001": "/models/buildings/store/store_001.glb?v=1797794660"
   },
   "structures": {
-    "water_tower": "/models/structures/water_tower.glb",
-    "well": "/models/structures/well.glb",
-    "windmill": "/models/structures/windmill.glb"
+    "water_tower": "/models/structures/water_tower.glb?v=1795698757",
+    "well": "/models/structures/well.glb?v=1795698757",
+    "windmill": "/models/structures/windmill.glb?v=1795698757"
+  },
+  "kit": {
+    "kit_barn_door": "/models/kit/kit_barn_door.glb?v=1797793174",
+    "kit_barn_roof": "/models/kit/kit_barn_roof.glb?v=1797793174",
+    "kit_chimney_brick": "/models/kit/kit_chimney_brick.glb?v=1797792592",
+    "kit_door_saloon": "/models/kit/kit_door_saloon.glb?v=1797792593",
+    "kit_farm_door": "/models/kit/kit_farm_door.glb?v=1797792959",
+    "kit_farm_window": "/models/kit/kit_farm_window.glb?v=1797792959",
+    "kit_porch_deck": "/models/kit/kit_porch_deck.glb?v=1797792591",
+    "kit_porch_stairs": "/models/kit/kit_porch_stairs.glb?v=1797792591",
+    "kit_sign_saloon": "/models/kit/kit_sign_saloon.glb?v=1797792592",
+    "kit_western_house": "/models/kit/kit_western_house.glb?v=1797794660",
+    "kit_window_saloon": "/models/kit/kit_window_saloon.glb?v=1797792592"
   },
   "props": {
-    "barrel": "/models/props/barrel.glb",
-    "bench": "/models/props/bench.glb",
-    "cart": "/models/props/cart.glb",
-    "colt_peacemaker": "/models/props/colt_peacemaker.glb",
-    "crates": "/models/props/crates.glb",
-    "fence": "/models/props/fence.glb",
-    "hitching_post": "/models/props/hitching_post.glb",
-    "stagecoach": "/models/props/stagecoach.glb",
-    "telegraph_pole": "/models/props/telegraph_pole.glb"
+    "barrel": "/models/props/barrel.glb?v=1795698757",
+    "bench": "/models/props/bench.glb?v=1795698757",
+    "cart": "/models/props/cart.glb?v=1795698757",
+    "colt_peacemaker": "/models/props/colt_peacemaker.glb?v=1797789786",
+    "crates": "/models/props/crates.glb?v=1795698757",
+    "fence": "/models/props/fence.glb?v=1795698757",
+    "hitching_post": "/models/props/hitching_post.glb?v=1795698757",
+    "stagecoach": "/models/props/stagecoach.glb?v=1797718658",
+    "telegraph_pole": "/models/props/telegraph_pole.glb?v=1795698757"
   },
   "animals": {
-    "horse": "/models/animal/horse.glb"
+    "horse": "/models/animal/horse.glb?v=1797773170"
   },
   "environment": {
-    "cloud": "/models/environment/cloud.glb",
-    "terrain": "/models/environment/terrain.glb",
-    "tumbleweed": "/models/environment/tumbleweed.glb"
+    "cloud": "/models/environment/cloud.glb?v=1795698757",
+    "terrain": "/models/environment/terrain.glb?v=1795698757",
+    "tumbleweed": "/models/environment/tumbleweed.glb?v=1795698757"
   },
   "animations": {
     "npc": {
-      "chop_001": "/models/animations/npc/chop_001.glb",
-      "dead_001": "/models/animations/npc/dead_001.glb",
-      "dead_002": "/models/animations/npc/dead_002.glb",
-      "dismount_001": "/models/animations/npc/dismount_001.glb",
-      "greet_001": "/models/animations/npc/greet_001.glb",
-      "guitar_001": "/models/animations/npc/guitar_001.glb",
-      "hammer_001": "/models/animations/npc/hammer_001.glb",
-      "hit_001": "/models/animations/npc/hit_001.glb",
-      "idle_001": "/models/animations/npc/idle_001.glb",
-      "idle_002": "/models/animations/npc/idle_002.glb",
-      "idle_003": "/models/animations/npc/idle_003.glb",
-      "idle_004": "/models/animations/npc/idle_004.glb",
-      "idle_005": "/models/animations/npc/idle_005.glb",
-      "idle_006": "/models/animations/npc/idle_006.glb",
-      "jog_001": "/models/animations/npc/jog_001.glb",
-      "mount_001": "/models/animations/npc/mount_001.glb",
-      "pistol_idle_001": "/models/animations/npc/pistol_idle_001.glb",
-      "pistol_reload_001": "/models/animations/npc/pistol_reload_001.glb",
-      "pistol_shoot_001": "/models/animations/npc/pistol_shoot_001.glb",
-      "pistol_walk_001": "/models/animations/npc/pistol_walk_001.glb",
-      "ride_001": "/models/animations/npc/ride_001.glb",
-      "run_001": "/models/animations/npc/run_001.glb",
-      "sit_001": "/models/animations/npc/sit_001.glb",
-      "walk_001": "/models/animations/npc/walk_001.glb",
-      "walk_002": "/models/animations/npc/walk_002.glb",
-      "walk_003": "/models/animations/npc/walk_003.glb",
-      "walk_004": "/models/animations/npc/walk_004.glb",
-      "walk_005": "/models/animations/npc/walk_005.glb",
-      "wave_001": "/models/animations/npc/wave_001.glb",
-      "wave_002": "/models/animations/npc/wave_002.glb",
-      "wave_003": "/models/animations/npc/wave_003.glb"
+      "chop_001": "/models/animations/npc/chop_001.glb?v=1797776323",
+      "dead_001": "/models/animations/npc/dead_001.glb?v=1797776323",
+      "dead_002": "/models/animations/npc/dead_002.glb?v=1797776323",
+      "dismount_001": "/models/animations/npc/dismount_001.glb?v=1797776323",
+      "greet_001": "/models/animations/npc/greet_001.glb?v=1797776323",
+      "guitar_001": "/models/animations/npc/guitar_001.glb?v=1797776323",
+      "hammer_001": "/models/animations/npc/hammer_001.glb?v=1797776323",
+      "hit_001": "/models/animations/npc/hit_001.glb?v=1797776323",
+      "idle_001": "/models/animations/npc/idle_001.glb?v=1797776323",
+      "idle_002": "/models/animations/npc/idle_002.glb?v=1797776323",
+      "idle_003": "/models/animations/npc/idle_003.glb?v=1797776323",
+      "idle_004": "/models/animations/npc/idle_004.glb?v=1797776323",
+      "idle_005": "/models/animations/npc/idle_005.glb?v=1797776323",
+      "idle_006": "/models/animations/npc/idle_006.glb?v=1797776323",
+      "jog_001": "/models/animations/npc/jog_001.glb?v=1797776323",
+      "mount_001": "/models/animations/npc/mount_001.glb?v=1797776323",
+      "pistol_idle_001": "/models/animations/npc/pistol_idle_001.glb?v=1797790676",
+      "pistol_reload_001": "/models/animations/npc/pistol_reload_001.glb?v=1797776323",
+      "pistol_shoot_001": "/models/animations/npc/pistol_shoot_001.glb?v=1797790676",
+      "pistol_walk_001": "/models/animations/npc/pistol_walk_001.glb?v=1797788295",
+      "ride_001": "/models/animations/npc/ride_001.glb?v=1797776324",
+      "run_001": "/models/animations/npc/run_001.glb?v=1797776324",
+      "sit_001": "/models/animations/npc/sit_001.glb?v=1797776324",
+      "walk_001": "/models/animations/npc/walk_001.glb?v=1797776324",
+      "walk_002": "/models/animations/npc/walk_002.glb?v=1797776324",
+      "walk_003": "/models/animations/npc/walk_003.glb?v=1797776324",
+      "walk_004": "/models/animations/npc/walk_004.glb?v=1797776324",
+      "walk_005": "/models/animations/npc/walk_005.glb?v=1797776324",
+      "wave_001": "/models/animations/npc/wave_001.glb?v=1797776324",
+      "wave_002": "/models/animations/npc/wave_002.glb?v=1797776324",
+      "wave_003": "/models/animations/npc/wave_003.glb?v=1797776324"
     },
     "horse": {
-      "drink_001": "/models/animations/horse/drink_001.glb",
-      "eat_001": "/models/animations/horse/eat_001.glb",
-      "gallop_001": "/models/animations/horse/gallop_001.glb",
-      "look_001": "/models/animations/horse/look_001.glb",
-      "nod_001": "/models/animations/horse/nod_001.glb",
-      "rear_001": "/models/animations/horse/rear_001.glb",
-      "trot_001": "/models/animations/horse/trot_001.glb"
+      "drink_001": "/models/animations/horse/drink_001.glb?v=1797703414",
+      "eat_001": "/models/animations/horse/eat_001.glb?v=1797771593",
+      "gallop_001": "/models/animations/horse/gallop_001.glb?v=1797771592",
+      "look_001": "/models/animations/horse/look_001.glb?v=1797703414",
+      "nod_001": "/models/animations/horse/nod_001.glb?v=1797703414",
+      "rear_001": "/models/animations/horse/rear_001.glb?v=1797771595",
+      "trot_001": "/models/animations/horse/trot_001.glb?v=1797771591"
     }
   },
   "npc": {
     "characters": [
-      "/models/npc/characters/npc_001.glb",
-      "/models/npc/characters/npc_002.glb",
-      "/models/npc/characters/npc_003.glb"
+      "/models/npc/characters/npc_001.glb?v=1797790080",
+      "/models/npc/characters/npc_002.glb?v=1797791179",
+      "/models/npc/characters/npc_003.glb?v=1797791180"
     ],
     "heads": [
-      "/models/npc/heads/head_001.glb",
-      "/models/npc/heads/head_002.glb",
-      "/models/npc/heads/head_003.glb"
+      "/models/npc/heads/head_001.glb?v=1797790071",
+      "/models/npc/heads/head_002.glb?v=1797790072",
+      "/models/npc/heads/head_003.glb?v=1797790076"
     ],
     "hands": [
-      "/models/npc/hands/hands_001.glb",
-      "/models/npc/hands/hands_002.glb",
-      "/models/npc/hands/hands_003.glb"
+      "/models/npc/hands/hands_001.glb?v=1797790076",
+      "/models/npc/hands/hands_002.glb?v=1797790076",
+      "/models/npc/hands/hands_003.glb?v=1797790077"
     ],
     "outfits": [
-      "/models/npc/outfits/suit_001.glb",
-      "/models/npc/outfits/suit_002.glb",
-      "/models/npc/outfits/suit_003.glb"
+      "/models/npc/outfits/suit_001.glb?v=1797790066",
+      "/models/npc/outfits/suit_002.glb?v=1797790068",
+      "/models/npc/outfits/suit_003.glb?v=1797790069"
     ],
     "tops": [
-      "/models/npc/tops/shirt_001.glb"
+      "/models/npc/tops/shirt_001.glb?v=1797790069"
     ],
     "bottoms": [
-      "/models/npc/bottoms/pants_001.glb"
+      "/models/npc/bottoms/pants_001.glb?v=1797790070"
     ],
     "footwear": [
-      "/models/npc/footwear/boots_001.glb",
-      "/models/npc/footwear/boots_003.glb"
+      "/models/npc/footwear/boots_001.glb?v=1797790070",
+      "/models/npc/footwear/boots_003.glb?v=1797790070"
     ],
     "accessories": [
-      "/models/npc/accessories/suspenders_001.glb"
+      "/models/npc/accessories/suspenders_001.glb?v=1797790070"
     ],
     "hats": [
-      "/models/npc/hats/hat_001.glb"
+      "/models/npc/hats/hat_001.glb?v=1797794855"
     ],
     "holsters": [
-      "/models/npc/holsters/holster_001.glb",
-      "/models/npc/holsters/holster_002.glb"
+      "/models/npc/holsters/holster_001.glb?v=1797794856",
+      "/models/npc/holsters/holster_002.glb?v=1797794857"
     ],
     "lanterns": [
-      "/models/npc/lanterns/lantern_001.glb"
+      "/models/npc/lanterns/lantern_001.glb?v=1795701219"
     ]
   }
 }

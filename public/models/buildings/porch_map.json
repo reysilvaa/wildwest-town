@@ -1,0 +1,47 @@
+{
+  "bank_001": {
+    "minX": 7.318,
+    "maxX": 9.168,
+    "minZ": -4.127,
+    "maxZ": 4.013,
+    "topY": 0.223
+  },
+  "church_001": {
+    "minX": 8.486,
+    "maxX": 9.168,
+    "minZ": -1.981,
+    "maxZ": 1.996,
+    "topY": 0.221
+  },
+  "homestead_001": null,
+  "hotel_001": {
+    "minX": 7.318,
+    "maxX": 9.168,
+    "minZ": -4.127,
+    "maxZ": 4.014,
+    "topY": 0.308
+  },
+  "saloon_001": {
+    "minX": 2.17,
+    "maxX": 4.12,
+    "minZ": -4.08,
+    "maxZ": 4.08,
+    "topY": 0.42
+  },
+  "saloon_002": {
+    "minX": 7.318,
+    "maxX": 9.168,
+    "minZ": -4.127,
+    "maxZ": 4.014,
+    "topY": 0.308
+  },
+  "settlement_001": null,
+  "sheriff_001": {
+    "minX": 7.318,
+    "maxX": 9.168,
+    "minZ": -4.127,
+    "maxZ": 4.013,
+    "topY": 0.223
+  },
+  "store_001": null
+}

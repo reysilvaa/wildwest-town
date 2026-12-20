@@ -61,13 +61,13 @@ export async function syncWardrobeFromManifest(): Promise<void> {
     const defaultHands = npc.hands?.find((u) => /hands_002/i.test(u)) ?? npc.hands?.[0] ?? "/models/npc/hands/hands_002.glb";
     if (npc.heads && npc.heads.length > 0) {
       WARDROBE_CATALOG.heads = npc.heads.map((url, idx) => {
-        const key = url.split("/").pop()?.replace(/\.glb$/i, "") ?? `head_${idx + 1}`;
+        const key = url.split("?")[0]!.split("/").pop()?.replace(/\.glb$/i, "") ?? `head_${idx + 1}`;
         return { label: HEAD_LABELS[key] ?? `Head ${idx + 1}`, url, handsUrl: defaultHands };
       });
     }
     if (npc.outfits && npc.outfits.length > 0) {
       const outfits: OutfitCatalogEntry[] = npc.outfits.map((url, idx) => {
-        const key = url.split("/").pop()?.replace(/\.glb$/i, "") ?? `suit_${idx + 1}`;
+        const key = url.split("?")[0]!.split("/").pop()?.replace(/\.glb$/i, "") ?? `suit_${idx + 1}`;
         const urls = [url];
         if (key === "suit_003") {
           const boots = npc.footwear?.find((u) => /boots_003/i.test(u));

@@ -38,7 +38,7 @@ export async function getSharedNPCAnimations(): Promise<Map<string, THREE.Animat
       ["Dead", []],
     ]);
     const entries = Object.entries(animations.npc);
-    const byPrefix = (re: RegExp) => entries.filter(([k]) => re.test(k)).map(([, u]) => `${u}?v=6`);
+    const byPrefix = (re: RegExp) => entries.filter(([k]) => re.test(k)).map(([, u]) => u);
     const groups: Array<[string, string[]]> = [
       ["Idle", byPrefix(/^idle_(001|002|003|004|006)/i)],
       ["Walk", byPrefix(/^walk/i)],

@@ -106,9 +106,9 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         loadGLTF(horseUrl),
         manifest.animations.npc["ride_001"] ? loadGLTF(manifest.animations.npc["ride_001"]) : Promise.resolve(null),
         manifest.animations.npc["idle_001"] ? loadGLTF(manifest.animations.npc["idle_001"]) : Promise.resolve(null),
-        manifest.animations.horse["drink_001"] ? loadGLTF(`${manifest.animations.horse["drink_001"]}?v=4`) : Promise.resolve(null),
-        manifest.animations.horse["look_001"] ? loadGLTF(`${manifest.animations.horse["look_001"]}?v=4`) : Promise.resolve(null),
-        manifest.animations.horse["nod_001"] ? loadGLTF(`${manifest.animations.horse["nod_001"]}?v=4`) : Promise.resolve(null),
+        manifest.animations.horse["drink_001"] ? loadGLTF(manifest.animations.horse["drink_001"]) : Promise.resolve(null),
+        manifest.animations.horse["look_001"] ? loadGLTF(manifest.animations.horse["look_001"]) : Promise.resolve(null),
+        manifest.animations.horse["nod_001"] ? loadGLTF(manifest.animations.horse["nod_001"]) : Promise.resolve(null),
       ]);
       sharedRideClip = rideGltf?.animations?.[0] ?? null;
 
@@ -118,9 +118,12 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
       );
 
       const baseBox = new THREE.Box3().setFromObject(gltf.scene);
+      const baseCenter = baseBox.getCenter(new THREE.Vector3());
       const rawHeight = baseBox.max.y - baseBox.min.y;
       const normScale = rawHeight > 0.001 ? TARGET_HEIGHT / rawHeight : 0.01;
+      const xOffset = -baseCenter.x * normScale;
       const yOffset = -baseBox.min.y * normScale;
+      const zOffset = -baseCenter.z * normScale;
 
       const idleClip = gltf.animations.find((a) => /^idle$/i.test(a.name)) ?? gltf.animations.find((a) => /idle/i.test(a.name)) ?? gltf.animations[0] ?? null;
       const walkClip = gltf.animations.find((a) => /^walk$/i.test(a.name)) ?? gltf.animations.find((a) => /walk/i.test(a.name)) ?? null;
@@ -138,7 +141,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         const cfg = data.spawns[i]!;
         const model = SkeletonUtils.clone(gltf.scene);
         model.scale.setScalar(normScale);
-        model.position.y = yOffset;
+        model.position.set(xOffset, yOffset, zOffset);
         model.traverse((child) => {
           if ((child as THREE.Mesh).isMesh) {
             child.castShadow = QUALITY.tier !== "low";

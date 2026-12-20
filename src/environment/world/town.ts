@@ -53,6 +53,24 @@ export interface WorldContext {
   getBuildings: () => readonly InteractiveBuilding[];
 }
 
+interface PorchSpec {
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+  topY: number;
+}
+
+let porchMapPromise: Promise<Record<string, PorchSpec | null>> | null = null;
+function loadPorchMap(): Promise<Record<string, PorchSpec | null>> {
+  if (!porchMapPromise) {
+    porchMapPromise = fetch("/models/buildings/porch_map.json")
+      .then((r) => (r.ok ? (r.json() as Promise<Record<string, PorchSpec | null>>) : {}))
+      .catch(() => ({}));
+  }
+  return porchMapPromise;
+}
+
 export function loadWorld(
   scene: THREE.Scene,
   controls: TownCameraControls,
@@ -80,7 +98,7 @@ export function loadWorld(
       return res.json() as Promise<TownInstance[]>;
     })
     .then(async (instances) => {
-      const manifest = await getModelsManifest();
+      const [manifest, porchMap] = await Promise.all([getModelsManifest(), loadPorchMap()]);
       const buildingAssets = new Set([...Object.keys(manifest.buildings), ...Object.keys(manifest.structures)]);
       const total = instances.length;
       let loaded = 0;
@@ -89,6 +107,7 @@ export function loadWorld(
       for (const inst of instances) {
         try {
           const model = await loadAsset(inst.asset);
+          model.userData.assetKey = inst.asset;
           const groundY = getGroundHeightOnly(inst.pos[0], inst.pos[2]);
           model.position.set(inst.pos[0], groundY + inst.pos[1], inst.pos[2]);
           if (inst.rot) model.quaternion.set(...inst.rot);
@@ -142,21 +161,24 @@ export function loadWorld(
                   if (outDir.z > 0.5) wholeBox.max.z = Math.min(wholeBox.max.z, doorPos.z - 0.2);
                   else if (outDir.z < -0.5) wholeBox.min.z = Math.max(wholeBox.min.z, doorPos.z + 0.2);
 
-                  // Register raised boardwalk porch deck strictly over the physical wooden planks (0..1.75m from wall)
-                  const deckTopY = entryPos.y + 0.42;
-                  const halfDepth = 0.85;
-                  const halfWidth = 3.9;
-                  const sideX = Math.abs(outDir.z) * halfWidth + Math.abs(outDir.x) * halfDepth;
-                  const sideZ = Math.abs(outDir.x) * halfWidth + Math.abs(outDir.z) * halfDepth;
-                  const porchCx = doorPos.x + outDir.x * 0.90;
-                  const porchCz = doorPos.z + outDir.z * 0.90;
-                  CollisionWorld.getInstance().addWalkableSurface({
-                    minX: porchCx - sideX,
-                    maxX: porchCx + sideX,
-                    minZ: porchCz - sideZ,
-                    maxZ: porchCz + sideZ,
-                    topY: deckTopY,
-                  });
+                  // Data-driven porch walkable surface mapped directly from Blender geometry (porch_map.json)
+                  const porch = porchMap[inst.asset];
+                  if (porch) {
+                    model.updateMatrixWorld(true);
+                    const corners = [
+                      new THREE.Vector3(porch.minX, porch.topY, porch.minZ),
+                      new THREE.Vector3(porch.maxX, porch.topY, porch.minZ),
+                      new THREE.Vector3(porch.maxX, porch.topY, porch.maxZ),
+                      new THREE.Vector3(porch.minX, porch.topY, porch.maxZ),
+                    ].map((c) => c.applyMatrix4(model.matrixWorld));
+                    CollisionWorld.getInstance().addWalkableSurface({
+                      minX: Math.min(...corners.map((c) => c.x)),
+                      maxX: Math.max(...corners.map((c) => c.x)),
+                      minZ: Math.min(...corners.map((c) => c.z)),
+                      maxZ: Math.max(...corners.map((c) => c.z)),
+                      topY: Math.max(...corners.map((c) => c.y)),
+                    });
+                  }
                   lighting.registerAnchor(
                     new THREE.Vector3(doorPos.x + outDir.x * 2.2, entryPos.y + 2.4, doorPos.z + outDir.z * 2.2)
                   );

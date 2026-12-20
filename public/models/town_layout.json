@@ -1,79 +1,1298 @@
 [
-  {"asset":"church_001","pos":[10.546,0.207,-30.469],"rot":[0,-0.707,0,0.707],"label":"CHURCH","icon":"/ui/buildings/church.jpg"},
-  {"asset":"hotel_001","pos":[24,0.116,-9],"rot":[0,-1,0,0],"label":"HOTEL","icon":"/ui/buildings/hotel.jpg"},
-  {"asset":"saloon_001","pos":[-4,0.116,7],"label":"SALOON","icon":"/ui/buildings/saloon.jpg"},
-  {"asset":"homestead_001","pos":[21.388,0,0.577],"label":"HOMESTEAD","icon":"/ui/buildings/homestead.jpg"},
-  {"asset":"store_001","pos":[21.388,0,13.089],"label":"GENERAL STORE","icon":"/ui/buildings/store.jpg"},
-  {"asset":"saloon_002","pos":[20.361,0.116,-31],"rot":[0,-0.707,0,0.707],"label":"SALOON","icon":"/ui/buildings/saloon.jpg"},
-  {"asset":"sheriff_001","pos":[-4,0.207,-16.457],"label":"SHERIFF","icon":"/ui/buildings/sheriff.jpg"},
-  {"asset":"bank_001","pos":[-3.965,0.207,-6.995],"label":"BANK","icon":"/ui/buildings/bank.jpg"},
-  {"asset":"settlement_001","pos":[-0.066,1.149,-43.568],"scale":[1.822,3.172,1.822]},
-  {"asset":"water_tower","pos":[-1.314,0,0]},
-  {"asset":"well","pos":[-2.342,0,12.915],"rot":[0,-0.383,0,0.924],"solid":true},
-  {"asset":"windmill","pos":[3.504,0,-23.049],"rot":[0,-0.342,0,0.94]},
-  {"asset":"cart","pos":[16.897,0.972,6.474],"rot":[0,-0.975,0,0.221],"scale":[1.76,0.288,0.612],"solid":true},
-  {"asset":"cart","pos":[6.533,0.972,-20.941],"rot":[0,-0.557,0,0.83],"scale":[1.76,0.288,0.612],"solid":true},
-  {"asset":"telegraph_pole","pos":[-16,0,20.977],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[-16,0,10.977],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[-16,0,0.977],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[-16,0,-9.023],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[-16,0,-19.023],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[-16,0,-29.023],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[-16,0,-39.023],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[-16,0,-49.023],"rot":[0,-0.707,0,0.707]},
-  {"asset":"barrel","pos":[5.762,0.526,2.627],"rot":[0.847,-0.096,0.165,0.496],"scale":[0.05,0.039,0.05]},
-  {"asset":"barrel","pos":[3.487,0.526,-2.645],"rot":[0.218,-0.489,0.835,0.128],"scale":[0.05,0.039,0.05]},
-  {"asset":"barrel","pos":[1.509,0.766,11.498],"rot":[0.117,-0.582,0.803,0.054],"scale":[0.076,0.059,0.076]},
-  {"asset":"crates","pos":[6.272,0.026,9.011],"rot":[0,0.157,0,0.988],"scale":[0.589,0.589,0.589],"solid":true},
-  {"asset":"bench","pos":[6.233,0,4.143],"scale":[0.388,0.219,1.124],"solid":true},
-  {"asset":"bench","pos":[5.878,0,-13.733],"scale":[0.388,0.219,1.124],"solid":true},
-  {"asset":"hitching_post","pos":[2.872,0,14.197],"scale":[0.049,0.639,0.073],"solid":true},
-  {"asset":"hitching_post","pos":[2.928,0,2.733],"rot":[0,-0.003,0,1],"scale":[0.049,0.639,0.073],"solid":true},
-  {"asset":"hitching_post","pos":[2.928,0,-0.274],"rot":[0,-0.003,0,1],"scale":[0.049,0.639,0.063],"solid":true},
-  {"asset":"hitching_post","pos":[0.252,0,15.71],"rot":[0,-0.493,0,0.87],"scale":[0.049,0.639,0.073],"solid":true},
-  {"asset":"hitching_post","pos":[-5.302,0,14.04],"rot":[0,-0.88,0,0.474],"scale":[0.049,0.639,0.073],"solid":true},
-  {"asset":"hitching_post","pos":[-6.268,0,11.157],"rot":[0,-0.987,0,0.16],"scale":[0.049,0.639,0.073],"solid":true},
-  {"asset":"fence","pos":[-2.742,0,15.7],"rot":[0,-0.702,0,0.712],"scale":[0.049,0.639,0.073],"solid":true},
-  {"asset":"bank_001","pos":[-4.8,0.207,26.5],"rot":[0,0.052,0,0.999],"label":"BANK","icon":"/ui/buildings/bank.jpg"},
-  {"asset":"saloon_002","pos":[-6.2,0.116,39],"rot":[0,-0.044,0,0.999],"label":"SALOON","icon":"/ui/buildings/saloon.jpg"},
-  {"asset":"hotel_001","pos":[-7.8,0.116,51.5],"rot":[0,0.078,0,0.997],"label":"HOTEL","icon":"/ui/buildings/hotel.jpg"},
-  {"asset":"bank_001","pos":[-9.2,0.207,64],"rot":[0,-0.061,0,0.998],"label":"BANK","icon":"/ui/buildings/bank.jpg"},
-  {"asset":"bank_001","pos":[24.8,0.207,26],"rot":[0,0.999,0,0.052],"label":"BANK","icon":"/ui/buildings/bank.jpg"},
-  {"asset":"store_001","pos":[23,0,39.5],"rot":[0,0.061,0,0.998],"label":"GENERAL STORE","icon":"/ui/buildings/store.jpg"},
-  {"asset":"saloon_001","pos":[26.8,0.116,52.5],"rot":[0,0.998,0,-0.07],"label":"SALOON","icon":"/ui/buildings/saloon.jpg"},
-  {"asset":"bank_001","pos":[28,0.207,65],"rot":[0,0.997,0,0.078],"label":"BANK","icon":"/ui/buildings/bank.jpg"},
-  {"asset":"bank_001","pos":[-30.5,0.207,-13],"rot":[0,0.191,0,0.982],"label":"BANK","icon":"/ui/buildings/bank.jpg"},
-  {"asset":"bank_001","pos":[-37,0.207,4.5],"rot":[0,-0.139,0,0.99],"label":"BANK","icon":"/ui/buildings/bank.jpg"},
-  {"asset":"saloon_002","pos":[-31.5,0.116,22.5],"rot":[0,0.156,0,0.988],"label":"SALOON","icon":"/ui/buildings/saloon.jpg"},
-  {"asset":"bank_001","pos":[-38.5,0.207,41],"rot":[0,-0.242,0,0.97],"label":"BANK","icon":"/ui/buildings/bank.jpg"},
-  {"asset":"bank_001","pos":[44,0.207,-16.5],"rot":[0,0.978,0,0.208],"label":"BANK","icon":"/ui/buildings/bank.jpg"},
-  {"asset":"sheriff_001","pos":[49.5,0.207,3.5],"rot":[0,0.99,0,-0.139],"label":"SHERIFF","icon":"/ui/buildings/sheriff.jpg"},
-  {"asset":"bank_001","pos":[46.5,0.207,24.5],"rot":[0,0.988,0,0.156],"label":"BANK","icon":"/ui/buildings/bank.jpg"},
-  {"asset":"bank_001","pos":[48,0.207,46.5],"rot":[0,0.974,0,-0.225],"label":"BANK","icon":"/ui/buildings/bank.jpg"},
-  {"asset":"water_tower","pos":[40,0,14],"rot":[0,0.156,0,0.988]},
-  {"asset":"windmill","pos":[40.5,0,34],"rot":[0,-0.301,0,0.954]},
-  {"asset":"windmill","pos":[-27.5,0,54],"rot":[0,0.276,0,0.961]},
-  {"asset":"well","pos":[-25,0,10],"rot":[0,0.342,0,0.94],"solid":true},
-  {"asset":"well","pos":[36,0,56],"rot":[0,-0.216,0,0.976],"solid":true},
-  {"asset":"bench","pos":[5.4,0,26.5],"rot":[0,0.052,0,0.999],"scale":[0.388,0.219,1.124],"solid":true},
-  {"asset":"bench","pos":[14.8,0,39],"rot":[0,0.998,0,-0.061],"scale":[0.388,0.219,1.124],"solid":true},
-  {"asset":"crates","pos":[4.2,0.026,38.5],"rot":[0,0.191,0,0.982],"scale":[0.589,0.589,0.589],"solid":true},
-  {"asset":"crates","pos":[15.8,0.026,52],"rot":[0,-0.242,0,0.97],"scale":[0.589,0.589,0.589],"solid":true},
-  {"asset":"barrel","pos":[3.2,0.04,50.5],"rot":[0,0.301,0,0.954],"scale":[0.05,0.039,0.05]},
-  {"asset":"barrel","pos":[15.2,0.04,25.8],"rot":[0,-0.423,0,0.906],"scale":[0.05,0.039,0.05]},
-  {"asset":"hitching_post","pos":[4.8,0,32.5],"rot":[0,0.035,0,0.999],"scale":[0.049,0.639,0.073],"solid":true},
-  {"asset":"hitching_post","pos":[15.4,0,45.5],"rot":[0,0.999,0,-0.035],"scale":[0.049,0.639,0.073],"solid":true},
-  {"asset":"cart","pos":[16.8,0.972,59],"rot":[0,-0.946,0,0.326],"scale":[1.76,0.288,0.612],"solid":true},
-  {"asset":"cart","pos":[-24.5,0.972,-4],"rot":[0,0.326,0,0.946],"scale":[1.76,0.288,0.612],"solid":true},
-  {"asset":"telegraph_pole","pos":[-16,0,31],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[-16,0,41],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[-16,0,51],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[-16,0,61],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[35.5,0,-10],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[35.5,0,0],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[35.5,0,10],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[35.5,0,20],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[35.5,0,30],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[35.5,0,40],"rot":[0,-0.707,0,0.707]},
-  {"asset":"telegraph_pole","pos":[35.5,0,50],"rot":[0,-0.707,0,0.707]}
+  {
+    "asset": "church_001",
+    "pos": [
+      10.55,
+      0.21,
+      -30.47
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ],
+    "label": "CHURCH",
+    "icon": "/ui/buildings/church.jpg"
+  },
+  {
+    "asset": "hotel_001",
+    "pos": [
+      26,
+      0,
+      37.5
+    ],
+    "rot": [
+      0,
+      -1,
+      0,
+      0
+    ],
+    "label": "HOTEL",
+    "icon": "/ui/buildings/hotel.jpg"
+  },
+  {
+    "asset": "saloon_001",
+    "pos": [
+      -4,
+      0.12,
+      7
+    ],
+    "rot": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "label": "SALOON",
+    "icon": "/ui/buildings/saloon.jpg"
+  },
+  {
+    "asset": "homestead_001",
+    "pos": [
+      47.5,
+      0,
+      22
+    ],
+    "rot": [
+      0,
+      -1,
+      0,
+      0
+    ],
+    "label": "HOMESTEAD",
+    "icon": "/ui/buildings/homestead.jpg"
+  },
+  {
+    "asset": "store_001",
+    "pos": [
+      21.39,
+      0,
+      13.09
+    ],
+    "rot": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "label": "GENERAL STORE",
+    "icon": "/ui/buildings/store.jpg"
+  },
+  {
+    "asset": "saloon_002",
+    "pos": [
+      20.36,
+      0.12,
+      -31
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ],
+    "label": "SALOON",
+    "icon": "/ui/buildings/saloon.jpg"
+  },
+  {
+    "asset": "sheriff_001",
+    "pos": [
+      -4,
+      0.21,
+      -16.46
+    ],
+    "rot": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "label": "SHERIFF",
+    "icon": "/ui/buildings/sheriff.jpg"
+  },
+  {
+    "asset": "bank_001",
+    "pos": [
+      -3.96,
+      0.21,
+      -7
+    ],
+    "rot": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "label": "BANK",
+    "icon": "/ui/buildings/bank.jpg"
+  },
+  {
+    "asset": "settlement_001",
+    "pos": [
+      43.5,
+      0,
+      -0.5
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ],
+    "scale": [
+      1.822,
+      3.172,
+      1.822
+    ]
+  },
+  {
+    "asset": "water_tower",
+    "pos": [
+      -1.31,
+      0,
+      0
+    ],
+    "rot": [
+      0,
+      0,
+      0,
+      1
+    ]
+  },
+  {
+    "asset": "well",
+    "pos": [
+      -2.34,
+      0,
+      12.91
+    ],
+    "rot": [
+      0,
+      -0.383,
+      0,
+      0.924
+    ],
+    "solid": true
+  },
+  {
+    "asset": "windmill",
+    "pos": [
+      3.5,
+      0,
+      -23.05
+    ],
+    "rot": [
+      0,
+      -0.342,
+      0,
+      0.94
+    ]
+  },
+  {
+    "asset": "cart",
+    "pos": [
+      37.5,
+      0,
+      16
+    ],
+    "rot": [
+      0,
+      -0.975,
+      0,
+      0.221
+    ],
+    "scale": [
+      1.76,
+      0.288,
+      0.612
+    ],
+    "solid": true
+  },
+  {
+    "asset": "cart",
+    "pos": [
+      6.53,
+      0.97,
+      -20.94
+    ],
+    "rot": [
+      0,
+      -0.557,
+      0,
+      0.83
+    ],
+    "scale": [
+      1.76,
+      0.288,
+      0.612
+    ],
+    "solid": true
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      -16,
+      0,
+      20.98
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      -16,
+      0,
+      10.98
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      -16,
+      0,
+      0.98
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      -16,
+      0,
+      -9.02
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      -16,
+      0,
+      -19.02
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      -16,
+      0,
+      -29.02
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      -16,
+      0,
+      -39.02
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      -16,
+      0,
+      -49.02
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "barrel",
+    "pos": [
+      5.76,
+      0.53,
+      2.63
+    ],
+    "rot": [
+      0.847,
+      -0.096,
+      0.165,
+      0.496
+    ],
+    "scale": [
+      0.05,
+      0.039,
+      0.05
+    ]
+  },
+  {
+    "asset": "barrel",
+    "pos": [
+      3.49,
+      0.53,
+      -2.65
+    ],
+    "rot": [
+      0.218,
+      -0.489,
+      0.835,
+      0.128
+    ],
+    "scale": [
+      0.05,
+      0.039,
+      0.05
+    ]
+  },
+  {
+    "asset": "barrel",
+    "pos": [
+      1.51,
+      0.77,
+      11.5
+    ],
+    "rot": [
+      0.117,
+      -0.582,
+      0.803,
+      0.054
+    ],
+    "scale": [
+      0.076,
+      0.059,
+      0.076
+    ]
+  },
+  {
+    "asset": "crates",
+    "pos": [
+      6.27,
+      0.03,
+      9.01
+    ],
+    "rot": [
+      0,
+      0.157,
+      0,
+      0.988
+    ],
+    "scale": [
+      0.589,
+      0.589,
+      0.589
+    ],
+    "solid": true
+  },
+  {
+    "asset": "bench",
+    "pos": [
+      6.23,
+      0,
+      4.14
+    ],
+    "rot": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      0.388,
+      0.219,
+      1.124
+    ],
+    "solid": true
+  },
+  {
+    "asset": "bench",
+    "pos": [
+      5.88,
+      0,
+      -13.73
+    ],
+    "rot": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      0.388,
+      0.219,
+      1.124
+    ],
+    "solid": true
+  },
+  {
+    "asset": "hitching_post",
+    "pos": [
+      2.87,
+      0,
+      14.2
+    ],
+    "rot": [
+      0,
+      0,
+      0,
+      1
+    ],
+    "scale": [
+      0.049,
+      0.639,
+      0.073
+    ],
+    "solid": true
+  },
+  {
+    "asset": "hitching_post",
+    "pos": [
+      2.93,
+      0,
+      2.73
+    ],
+    "rot": [
+      0,
+      -0.003,
+      0,
+      1
+    ],
+    "scale": [
+      0.049,
+      0.639,
+      0.073
+    ],
+    "solid": true
+  },
+  {
+    "asset": "hitching_post",
+    "pos": [
+      2.93,
+      0,
+      -0.27
+    ],
+    "rot": [
+      0,
+      -0.003,
+      0,
+      1
+    ],
+    "scale": [
+      0.049,
+      0.639,
+      0.063
+    ],
+    "solid": true
+  },
+  {
+    "asset": "hitching_post",
+    "pos": [
+      0.25,
+      0,
+      15.71
+    ],
+    "rot": [
+      0,
+      -0.493,
+      0,
+      0.87
+    ],
+    "scale": [
+      0.049,
+      0.639,
+      0.073
+    ],
+    "solid": true
+  },
+  {
+    "asset": "hitching_post",
+    "pos": [
+      -5.3,
+      0,
+      14.04
+    ],
+    "rot": [
+      0,
+      -0.88,
+      0,
+      0.474
+    ],
+    "scale": [
+      0.049,
+      0.639,
+      0.073
+    ],
+    "solid": true
+  },
+  {
+    "asset": "hitching_post",
+    "pos": [
+      -6.27,
+      0,
+      11.16
+    ],
+    "rot": [
+      0,
+      -0.987,
+      0,
+      0.16
+    ],
+    "scale": [
+      0.049,
+      0.639,
+      0.073
+    ],
+    "solid": true
+  },
+  {
+    "asset": "fence",
+    "pos": [
+      -2.74,
+      0,
+      15.7
+    ],
+    "rot": [
+      0,
+      -0.702,
+      0,
+      0.712
+    ],
+    "scale": [
+      0.049,
+      0.639,
+      0.073
+    ],
+    "solid": true
+  },
+  {
+    "asset": "bank_001",
+    "pos": [
+      -4.8,
+      0.21,
+      26.5
+    ],
+    "rot": [
+      0,
+      0.052,
+      0,
+      0.999
+    ],
+    "label": "BANK",
+    "icon": "/ui/buildings/bank.jpg"
+  },
+  {
+    "asset": "saloon_002",
+    "pos": [
+      -6.2,
+      0.12,
+      39
+    ],
+    "rot": [
+      0,
+      -0.044,
+      0,
+      0.999
+    ],
+    "label": "SALOON",
+    "icon": "/ui/buildings/saloon.jpg"
+  },
+  {
+    "asset": "hotel_001",
+    "pos": [
+      -7.8,
+      0.12,
+      51.5
+    ],
+    "rot": [
+      0,
+      0.078,
+      0,
+      0.997
+    ],
+    "label": "HOTEL",
+    "icon": "/ui/buildings/hotel.jpg"
+  },
+  {
+    "asset": "bank_001",
+    "pos": [
+      -9.2,
+      0.21,
+      64
+    ],
+    "rot": [
+      0,
+      -0.061,
+      0,
+      0.998
+    ],
+    "label": "BANK",
+    "icon": "/ui/buildings/bank.jpg"
+  },
+  {
+    "asset": "bank_001",
+    "pos": [
+      24.8,
+      0.21,
+      26
+    ],
+    "rot": [
+      0,
+      0.999,
+      0,
+      0.052
+    ],
+    "label": "BANK",
+    "icon": "/ui/buildings/bank.jpg"
+  },
+  {
+    "asset": "store_001",
+    "pos": [
+      23,
+      0,
+      39.5
+    ],
+    "rot": [
+      0,
+      0.061,
+      0,
+      0.998
+    ],
+    "label": "GENERAL STORE",
+    "icon": "/ui/buildings/store.jpg"
+  },
+  {
+    "asset": "saloon_001",
+    "pos": [
+      22.5,
+      0,
+      52.5
+    ],
+    "rot": [
+      0,
+      0.998,
+      0,
+      -0.07
+    ],
+    "label": "SALOON",
+    "icon": "/ui/buildings/saloon.jpg"
+  },
+  {
+    "asset": "bank_001",
+    "pos": [
+      28,
+      0.21,
+      65
+    ],
+    "rot": [
+      0,
+      0.997,
+      0,
+      0.078
+    ],
+    "label": "BANK",
+    "icon": "/ui/buildings/bank.jpg"
+  },
+  {
+    "asset": "bank_001",
+    "pos": [
+      -30.5,
+      0.21,
+      -13
+    ],
+    "rot": [
+      0,
+      0.191,
+      0,
+      0.982
+    ],
+    "label": "BANK",
+    "icon": "/ui/buildings/bank.jpg"
+  },
+  {
+    "asset": "bank_001",
+    "pos": [
+      -37,
+      0.21,
+      4.5
+    ],
+    "rot": [
+      0,
+      -0.139,
+      0,
+      0.99
+    ],
+    "label": "BANK",
+    "icon": "/ui/buildings/bank.jpg"
+  },
+  {
+    "asset": "saloon_002",
+    "pos": [
+      -28,
+      0,
+      15
+    ],
+    "rot": [
+      0,
+      -0.234,
+      0,
+      0.972
+    ],
+    "label": "SALOON",
+    "icon": "/ui/buildings/saloon.jpg"
+  },
+  {
+    "asset": "bank_001",
+    "pos": [
+      -38.5,
+      0.21,
+      41
+    ],
+    "rot": [
+      0,
+      -0.242,
+      0,
+      0.97
+    ],
+    "label": "BANK",
+    "icon": "/ui/buildings/bank.jpg"
+  },
+  {
+    "asset": "bank_001",
+    "pos": [
+      44,
+      0.21,
+      -16.5
+    ],
+    "rot": [
+      0,
+      0.978,
+      0,
+      0.208
+    ],
+    "label": "BANK",
+    "icon": "/ui/buildings/bank.jpg"
+  },
+  {
+    "asset": "sheriff_001",
+    "pos": [
+      43.5,
+      0,
+      -38.5
+    ],
+    "rot": [
+      0,
+      0.99,
+      0,
+      -0.139
+    ],
+    "label": "SHERIFF",
+    "icon": "/ui/buildings/sheriff.jpg"
+  },
+  {
+    "asset": "bank_001",
+    "pos": [
+      55,
+      0,
+      42
+    ],
+    "rot": [
+      0,
+      0.988,
+      0,
+      0.156
+    ],
+    "label": "BANK",
+    "icon": "/ui/buildings/bank.jpg"
+  },
+  {
+    "asset": "bank_001",
+    "pos": [
+      48,
+      0.21,
+      46.5
+    ],
+    "rot": [
+      0,
+      0.974,
+      0,
+      -0.225
+    ],
+    "label": "BANK",
+    "icon": "/ui/buildings/bank.jpg"
+  },
+  {
+    "asset": "water_tower",
+    "pos": [
+      37.5,
+      0,
+      10
+    ],
+    "rot": [
+      0,
+      0.156,
+      0,
+      0.988
+    ]
+  },
+  {
+    "asset": "windmill",
+    "pos": [
+      40.5,
+      0,
+      34
+    ],
+    "rot": [
+      0,
+      -0.301,
+      0,
+      0.954
+    ]
+  },
+  {
+    "asset": "windmill",
+    "pos": [
+      -27.5,
+      0,
+      54
+    ],
+    "rot": [
+      0,
+      0.276,
+      0,
+      0.961
+    ]
+  },
+  {
+    "asset": "well",
+    "pos": [
+      -25,
+      0,
+      10
+    ],
+    "rot": [
+      0,
+      0.342,
+      0,
+      0.94
+    ],
+    "solid": true
+  },
+  {
+    "asset": "well",
+    "pos": [
+      36,
+      0,
+      56
+    ],
+    "rot": [
+      0,
+      -0.216,
+      0,
+      0.976
+    ],
+    "solid": true
+  },
+  {
+    "asset": "bench",
+    "pos": [
+      5.4,
+      0,
+      26.5
+    ],
+    "rot": [
+      0,
+      0.052,
+      0,
+      0.999
+    ],
+    "scale": [
+      0.388,
+      0.219,
+      1.124
+    ],
+    "solid": true
+  },
+  {
+    "asset": "bench",
+    "pos": [
+      16,
+      0,
+      35
+    ],
+    "rot": [
+      0,
+      0.998,
+      0,
+      -0.061
+    ],
+    "scale": [
+      0.388,
+      0.219,
+      1.124
+    ],
+    "solid": true
+  },
+  {
+    "asset": "crates",
+    "pos": [
+      4.2,
+      0.03,
+      38.5
+    ],
+    "rot": [
+      0,
+      0.191,
+      0,
+      0.982
+    ],
+    "scale": [
+      0.589,
+      0.589,
+      0.589
+    ],
+    "solid": true
+  },
+  {
+    "asset": "crates",
+    "pos": [
+      15.8,
+      0.03,
+      52
+    ],
+    "rot": [
+      0,
+      -0.242,
+      0,
+      0.97
+    ],
+    "scale": [
+      0.589,
+      0.589,
+      0.589
+    ],
+    "solid": true
+  },
+  {
+    "asset": "barrel",
+    "pos": [
+      3.2,
+      0.04,
+      50.5
+    ],
+    "rot": [
+      0,
+      0.301,
+      0,
+      0.954
+    ],
+    "scale": [
+      0.05,
+      0.039,
+      0.05
+    ]
+  },
+  {
+    "asset": "barrel",
+    "pos": [
+      15.2,
+      0.04,
+      25.8
+    ],
+    "rot": [
+      0,
+      -0.423,
+      0,
+      0.906
+    ],
+    "scale": [
+      0.05,
+      0.039,
+      0.05
+    ]
+  },
+  {
+    "asset": "hitching_post",
+    "pos": [
+      4.8,
+      0,
+      32.5
+    ],
+    "rot": [
+      0,
+      0.035,
+      0,
+      0.999
+    ],
+    "scale": [
+      0.049,
+      0.639,
+      0.073
+    ],
+    "solid": true
+  },
+  {
+    "asset": "hitching_post",
+    "pos": [
+      15.4,
+      0,
+      45.5
+    ],
+    "rot": [
+      0,
+      0.999,
+      0,
+      -0.035
+    ],
+    "scale": [
+      0.049,
+      0.639,
+      0.073
+    ],
+    "solid": true
+  },
+  {
+    "asset": "cart",
+    "pos": [
+      16,
+      0,
+      45
+    ],
+    "rot": [
+      0,
+      -0.998,
+      0,
+      -0.06
+    ],
+    "scale": [
+      1.76,
+      0.288,
+      0.612
+    ],
+    "solid": true
+  },
+  {
+    "asset": "cart",
+    "pos": [
+      -24.5,
+      0.97,
+      -4
+    ],
+    "rot": [
+      0,
+      0.326,
+      0,
+      0.946
+    ],
+    "scale": [
+      1.76,
+      0.288,
+      0.612
+    ],
+    "solid": true
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      -16,
+      0,
+      31
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      -16,
+      0,
+      41
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      -16,
+      0,
+      51
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      -16,
+      0,
+      61
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      35.5,
+      0,
+      -10
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      35.5,
+      0,
+      0
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      35.5,
+      0,
+      10
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      35.5,
+      0,
+      20
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      35.5,
+      0,
+      30
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      35.5,
+      0,
+      40
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "telegraph_pole",
+    "pos": [
+      35.5,
+      0,
+      50
+    ],
+    "rot": [
+      0,
+      -0.707,
+      0,
+      0.707
+    ]
+  },
+  {
+    "asset": "stable_001",
+    "name": "Town_Stable",
+    "label": "FRONTIER STABLE",
+    "pos": [
+      -29,
+      0,
+      32
+    ],
+    "rot": [
+      0,
+      -0.012,
+      0,
+      1
+    ],
+    "solid": true
+  }
 ]
