@@ -84,6 +84,34 @@
       "/models/npc/characters/npc_002.glb",
       "/models/npc/characters/npc_003.glb"
     ],
+    "heads": [
+      "/models/npc/heads/head_001.glb",
+      "/models/npc/heads/head_002.glb",
+      "/models/npc/heads/head_003.glb"
+    ],
+    "hands": [
+      "/models/npc/hands/hands_001.glb",
+      "/models/npc/hands/hands_002.glb",
+      "/models/npc/hands/hands_003.glb"
+    ],
+    "outfits": [
+      "/models/npc/outfits/suit_001.glb",
+      "/models/npc/outfits/suit_002.glb",
+      "/models/npc/outfits/suit_003.glb"
+    ],
+    "tops": [
+      "/models/npc/tops/shirt_001.glb"
+    ],
+    "bottoms": [
+      "/models/npc/bottoms/pants_001.glb"
+    ],
+    "footwear": [
+      "/models/npc/footwear/boots_001.glb",
+      "/models/npc/footwear/boots_003.glb"
+    ],
+    "accessories": [
+      "/models/npc/accessories/suspenders_001.glb"
+    ],
     "hats": [
       "/models/npc/hats/hat_001.glb"
     ],

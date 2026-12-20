@@ -2,14 +2,16 @@ import * as THREE from "three";
 import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
 import { aimBoneLocal } from "@/core/rig.js";
 
-const SKIP_TRACK = /hand|thumb|index|middle|ring|pinky|forearm[12]|\.00[123]/i;
+const SKIP_TRACK_DEFAULT = /hand|thumb|index|middle|ring|pinky|forearm[12]|\.00[123]/i;
+const SKIP_TRACK_PISTOL = /forearm[12]|\.00[123]/i;
 let sharedAnimCachePromise: Promise<Map<string, THREE.AnimationClip[]>> | null = null;
 
-function filterTracks(clip: THREE.AnimationClip): THREE.AnimationClip {
+function filterTracks(clip: THREE.AnimationClip, keepHands = false): THREE.AnimationClip {
+  const skip = keepHands ? SKIP_TRACK_PISTOL : SKIP_TRACK_DEFAULT;
   const cloned = clip.clone();
   cloned.tracks = cloned.tracks.filter(
     (t) =>
-      !SKIP_TRACK.test(t.name) &&
+      !skip.test(t.name) &&
       (t.name.endsWith(".quaternion") ||
         t.name.endsWith(".rotation") ||
         (/hips/i.test(t.name) && (t.name.endsWith(".position") || t.name.endsWith(".translation"))))
@@ -36,7 +38,7 @@ export async function getSharedNPCAnimations(): Promise<Map<string, THREE.Animat
       ["Dead", []],
     ]);
     const entries = Object.entries(animations.npc);
-    const byPrefix = (re: RegExp) => entries.filter(([k]) => re.test(k)).map(([, u]) => `${u}?v=2`);
+    const byPrefix = (re: RegExp) => entries.filter(([k]) => re.test(k)).map(([, u]) => `${u}?v=6`);
     const groups: Array<[string, string[]]> = [
       ["Idle", byPrefix(/^idle_(001|002|003|004|006)/i)],
       ["Walk", byPrefix(/^walk/i)],
@@ -59,7 +61,7 @@ export async function getSharedNPCAnimations(): Promise<Map<string, THREE.Animat
               const clip = gltf.animations?.[0];
               if (clip) {
                 clip.name = groupName;
-                map.get(groupName)!.push(filterTracks(clip));
+                map.get(groupName)!.push(filterTracks(clip, groupName.startsWith("Pistol")));
               }
             })
             .catch(() => null)
@@ -72,7 +74,7 @@ export async function getSharedNPCAnimations(): Promise<Map<string, THREE.Animat
   return sharedAnimCachePromise;
 }
 
-const COLT_URL = "/models/props/colt_peacemaker.glb?v=3";
+const COLT_URL = "/models/props/colt_peacemaker.glb?v=6";
 let coltTemplatePromise: Promise<THREE.Group | null> | null = null;
 
 function getColtTemplate(): Promise<THREE.Group | null> {
@@ -94,15 +96,16 @@ function getColtTemplate(): Promise<THREE.Group | null> {
 }
 
 function getOrCreateRightHandPropSocket(root: THREE.Group): THREE.Group | null {
+  const dataDriven = root.getObjectByName("Socket_RightHand_Weapon") as THREE.Group | undefined;
+  if (dataDriven) return dataDriven;
   const existing = root.getObjectByName("RightHandProp") as THREE.Group | undefined;
   if (existing) return existing;
   const hand = root.getObjectByName("RightHand_043");
   if (!hand) return null;
 
-  // Normalized weapon socket: colt_peacemaker.glb already has origin at handgrip, scale (1,1,1), rotation (0,0,0).
+  // Fallback zero-offset socket when skeleton has no embedded Socket_RightHand_Weapon.
   const socket = new THREE.Group();
   socket.name = "RightHandProp";
-  socket.position.set(0, 0.08, 0);
   hand.add(socket);
   return socket;
 }
@@ -128,6 +131,7 @@ function getOrCreateRevolver(root: THREE.Group): THREE.Group | null {
 export function setNPCRevolverVisible(root: THREE.Group, visible: boolean): void {
   const gun = getOrCreateRevolver(root);
   if (gun) gun.visible = visible;
+  if (visible) poseRightHandGrip(root);
 }
 
 /**
@@ -139,31 +143,22 @@ export function applyNPCTurnLead(_root: THREE.Group, _turnNorm: number, _bankAng
 
 export function applyNPCStandoffPose(root: THREE.Group, mode: "none" | "ready" | "draw"): void {
   setNPCRevolverVisible(root, mode !== "none");
-  if (mode === "none") return;
+  if (mode !== "ready") return;
+  // Only override arm for pre-draw hip-ready duel stance; "draw" / AIM is 100% animation-driven by PistolIdle/PistolShoot GLBs!
   const rArm = root.getObjectByName("RightArm_039") ?? undefined;
   const rFore = root.getObjectByName("RightForeArm_040") ?? undefined;
   const rHand = root.getObjectByName("RightHand_043") ?? undefined;
   const lArm = root.getObjectByName("LeftArm_013") ?? undefined;
   const lFore = root.getObjectByName("LeftForeArm_014") ?? undefined;
-
-  if (mode === "ready") {
-    aimBoneLocal(root, rArm, rFore, -0.32, -0.88, -0.18);
-    aimBoneLocal(root, rFore, rHand, -0.12, -0.45, 0.88);
-    aimBoneLocal(root, lArm, lFore, 0.35, -0.92, 0.12);
-  } else if (mode === "draw") {
-    aimBoneLocal(root, rArm, rFore, -0.05, 0.04, 1.0);
-    aimBoneLocal(root, rFore, rHand, -0.02, 0.02, 1.0);
-    aimBoneLocal(root, lArm, lFore, 0.38, -0.88, -0.15);
-  }
-  poseRightHandGrip(root);
+  aimBoneLocal(root, rArm, rFore, -0.32, -0.88, -0.18);
+  aimBoneLocal(root, rFore, rHand, -0.12, -0.45, 0.88);
+  aimBoneLocal(root, lArm, lFore, 0.35, -0.92, 0.12);
 }
 
 /** Separated wrist & finger armature pose for gun grip (sets absolute local rotations, never accumulates). */
 export function poseRightHandGrip(
   root: THREE.Group,
-  wrist: { x: number; y: number; z: number } = { x: 0, y: 0, z: 0 },
-  fingerCurl = 1.15,
-  triggerCurl = 0.65
+  wrist: { x: number; y: number; z: number } = { x: 0, y: 0.15, z: 0 }
 ): void {
   const hand = root.getObjectByName("RightHand_043");
   if (hand) {
@@ -171,12 +166,14 @@ export function poseRightHandGrip(
   }
   root.traverse((o) => {
     const n = o.name;
-    if (/RightHand(Middle|Ring|Pinky)[123]/i.test(n)) {
-      o.rotation.set(fingerCurl, 0, 0);
-    } else if (/RightHandIndex[123]/i.test(n)) {
-      o.rotation.set(triggerCurl, 0, 0);
-    } else if (/RightHandThumb[123]/i.test(n)) {
-      o.rotation.set(0.45, 0.35, -0.35);
-    }
+    if (/RightHand(Middle|Ring|Pinky)1/i.test(n)) o.rotation.set(1.15, 0, 0);
+    else if (/RightHand(Middle|Ring|Pinky)2/i.test(n)) o.rotation.set(1.25, 0, 0);
+    else if (/RightHand(Middle|Ring|Pinky)3/i.test(n)) o.rotation.set(0.95, 0, 0);
+    else if (/RightHandIndex1/i.test(n)) o.rotation.set(0.55, 0, 0);
+    else if (/RightHandIndex2/i.test(n)) o.rotation.set(0.75, 0, 0);
+    else if (/RightHandIndex3/i.test(n)) o.rotation.set(0.55, 0, 0);
+    else if (/RightHandThumb1/i.test(n)) o.rotation.set(0.25, 0.2, 0.15);
+    else if (/RightHandThumb2/i.test(n)) o.rotation.set(0.3, 0, 0);
+    else if (/RightHandThumb3/i.test(n)) o.rotation.set(0.2, 0, 0);
   });
 }

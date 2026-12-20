@@ -12,6 +12,9 @@ import type { NPCController } from "@/entities/npc/controller.js";
 import type { NPCModel } from "@/entities/npc/modular.js";
 import { QUALITY } from "@/core/quality.js";
 import { createReinStrip, updateReinStrip, type ReinStrip } from "@/entities/horse/reins.js";
+import { type HorseCollider } from "@/entities/horse/collision.js";
+
+export type { HorseCollider };
 import {
   applyHorseTurnLook,
   cacheHorseBones,
@@ -67,11 +70,6 @@ interface HorseInstance extends HorseAnimState {
   pauseTimer: number;
   stuckTimer: number;
   turnBlend: number;
-}
-
-export interface HorseCollider {
-  position: THREE.Vector3;
-  rotationY: number;
 }
 
 export interface HorseSystem {

@@ -16,6 +16,13 @@ export interface ModelsManifest {
   };
   npc: {
     characters: string[];
+    heads?: string[];
+    hands?: string[];
+    outfits?: string[];
+    tops?: string[];
+    bottoms?: string[];
+    footwear?: string[];
+    accessories?: string[];
     hats: string[];
     holsters: string[];
     lanterns: string[];

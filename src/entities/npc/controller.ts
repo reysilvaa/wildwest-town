@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { assembleModularCharacter, getRandomHatUrl, getRandomModularConfig, type NPCModel } from "@/entities/npc/modular.js";
+import { randomizeNPCWardrobe } from "@/entities/npc/wardrobe.js";
 import { getGroundHeightOnly } from "@/environment/terrain/height.js";
 import { CollisionWorld } from "@/core/collision.js";
 import { CrowdWorld } from "@/core/crowd.js";
@@ -7,93 +8,21 @@ import { createNPCRagdoll, type NPCRagdoll } from "@/core/ragdoll.js";
 import { triggerBuildingDoor, type InteractiveBuilding } from "@/environment/world/town.js";
 import { applyLanternArmPose } from "@/entities/npc/lantern.js";
 import { IS_MOBILE } from "@/ui/mobile.js";
-
-export type NPCState = "IDLE" | "WALK" | "GREET" | "ACTIVITY" | "ENTERING" | "INDOORS" | "EXITING" | "LEAVING" | "DEAD" | "DEPARTED";
-
-const TOWN_GATES: readonly [number, number][] = [
-  [10.0, 72.0],
-  [-34.0, 12.0],
-  [44.0, 22.0],
-];
-
-export type NPCZone = "center" | "south" | "west" | "east";
-
-export interface TownActivity {
-  name: string;
-  description: string;
-  spot: THREE.Vector3;
-  facingAngle: number;
-  duration: number;
-  zone?: NPCZone;
-}
-
-export interface NPCOptions {
-  name?: string;
-  modelUrl?: string;
-  modelIndex?: number;
-  homeZone?: NPCZone;
-  modularAccessory?: "cowboy_hat" | "none" | "random";
-  outfitColor?: number | THREE.Color;
-  initialPos?: [number, number, number];
-  buildingBoxes?: THREE.Box3[];
-  camera?: THREE.Camera;
-  walkSpeed?: number;
-  dataUrl?: string;
-  scale?: number;
-  stationary?: boolean;
-  facingAngle?: number;
-  startActivityIndex?: number;
-  getBuildings?: () => readonly InteractiveBuilding[];
-}
-
-export interface NPCEnvContext {
-  isRaining?: boolean;
-  isNight?: boolean;
-}
-
-export interface NPCController {
-  id: string;
-  name: string;
-  model: NPCModel | null;
-  update: (dt: number, env?: NPCEnvContext) => void;
-  getState: () => NPCState;
-  getCurrentActivity: () => string;
-  getCurrentActivityIndex?: () => number;
-  getPosition: () => THREE.Vector3;
-  getPortraitUrl: () => string;
-  getZone: () => NPCZone;
-  getCurrentBuilding: () => string | null;
-  teleport: (x: number, y: number, z: number) => void;
-  faceTarget: (targetPos: THREE.Vector3, duration?: number) => void;
-  pause: (duration: number, keepAnim?: boolean) => void;
-  knockdown: (duration?: number, impulseDir?: THREE.Vector3) => void;
-  setStandoffPose: (mode: "none" | "ready" | "draw") => void;
-  arriveFromGate: () => void;
-  isPaused: () => boolean;
-}
-
 import { applyNPCStandoffPose, applyNPCTurnLead, getSharedNPCAnimations, setNPCRevolverVisible } from "@/entities/npc/animations.js";
 import { RDR_LOCOMOTION_CONFIG } from "@/constants/game.js";
+import {
+  TOWN_GATES,
+  loadNPCData,
+  type NPCController,
+  type NPCEnvContext,
+  type NPCOptions,
+  type NPCState,
+  type NPCZone,
+  type TownActivity,
+} from "@/entities/npc/types.js";
+import { pickNextActivityIndex, pickNextBuilding } from "@/entities/npc/scheduler.js";
 
-interface NPCDataPayload {
-  activities?: { name: string; description: string; spot: [number, number, number]; facingAngle: number; duration: number; zone?: NPCZone }[];
-}
-
-const npcDataCache = new Map<string, Promise<NPCDataPayload | null>>();
-
-function loadNPCData(url: string): Promise<NPCDataPayload | null> {
-  let promise = npcDataCache.get(url);
-  if (!promise) {
-    promise = fetch(url)
-      .then((res) => (res.ok ? (res.json() as Promise<NPCDataPayload>) : null))
-      .catch((err) => {
-        console.warn("[NPC] Failed to load npc_data:", err);
-        return null;
-      });
-    npcDataCache.set(url, promise);
-  }
-  return promise;
-}
+export type { NPCController, NPCEnvContext, NPCOptions, NPCState, NPCZone, TownActivity };
 
 export class NPC implements NPCController {
   public readonly id: string;
@@ -232,6 +161,7 @@ export class NPC implements NPCController {
 
     this.model = modelObj;
     modelObj.root.userData.npcId = this.id;
+    void randomizeNPCWardrobe(modelObj.root);
 
     try {
       const animMap = await getSharedNPCAnimations();
@@ -592,65 +522,26 @@ export class NPC implements NPCController {
       return;
     }
 
-    const buildings = this.options.getBuildings?.();
-    const indoorChance = this.lastEnv.isRaining ? 0.85 : this.lastEnv.isNight ? 0.68 : 0.22;
-    if (buildings && buildings.length > 0 && Math.random() < indoorChance) {
-      const available = buildings.filter((b) => b.occupants.length < 4);
-      const nightFav = this.lastEnv.isNight
-        ? available.filter((b) => /saloon|hotel|inn|bar/i.test(b.label))
-        : [];
-      const nearby = available.filter((b) => b.entryPos.distanceTo(this.currentPos) < 42);
-      const pool = nightFav.length > 0 ? nightFav : nearby.length > 0 ? nearby : available;
-      if (pool.length > 0) {
-        const chosen = pool[Math.floor(Math.random() * pool.length)]!;
-        this.targetBuilding = chosen;
-        const snappedEntry = this.crowdWorld.setTarget(this.id, chosen.entryPos);
-        this.currentDest = snappedEntry ?? chosen.entryPos.clone();
-        this.state = "WALK";
-        this.fadeToAction("Walk", 0.35);
-        return;
-      }
+    const chosenBuilding = pickNextBuilding(this.options.getBuildings?.(), this.currentPos, this.lastEnv);
+    if (chosenBuilding) {
+      this.targetBuilding = chosenBuilding;
+      const snappedEntry = this.crowdWorld.setTarget(this.id, chosenBuilding.entryPos);
+      this.currentDest = snappedEntry ?? chosenBuilding.entryPos.clone();
+      this.state = "WALK";
+      this.fadeToAction("Walk", 0.35);
+      return;
     }
     this.targetBuilding = null;
 
     if (this.activities.length === 0) return;
 
-    const occupiedIndices = new Set<number>();
-    for (let i = 0; i < others.length; i++) {
-      const other = others[i]!;
-      if (other.id === this.id) continue;
-      const oPos = other.getPosition();
-      for (let k = 0; k < this.activities.length; k++) {
-        if (this.activities[k]!.spot.distanceTo(oPos) < 2.4) {
-          occupiedIndices.add(k);
-        }
-      }
-      if (typeof other.getCurrentActivityIndex === "function") {
-        occupiedIndices.add(other.getCurrentActivityIndex());
-      }
-    }
-
-    const homeZone = this.options.homeZone;
-    const preferHome = homeZone !== undefined && Math.random() < 0.25;
-    const candidates: number[] = [];
-    for (let i = 0; i < this.activities.length; i++) {
-      if (i === this.currentActivityIndex || occupiedIndices.has(i)) continue;
-      if (!preferHome || this.activities[i]!.zone === homeZone) {
-        candidates.push(i);
-      }
-    }
-    if (candidates.length === 0) {
-      for (let i = 0; i < this.activities.length; i++) {
-        if (i !== this.currentActivityIndex && !occupiedIndices.has(i)) candidates.push(i);
-      }
-    }
-    if (candidates.length === 0) {
-      for (let i = 0; i < this.activities.length; i++) {
-        if (i !== this.currentActivityIndex) candidates.push(i);
-      }
-    }
-
-    const nextIdx = candidates[Math.floor(Math.random() * candidates.length)] ?? 0;
+    const nextIdx = pickNextActivityIndex(
+      this.id,
+      this.activities,
+      this.currentActivityIndex,
+      others,
+      this.options.homeZone
+    );
     this.currentActivityIndex = nextIdx;
 
     const act = this.activities[nextIdx]!;

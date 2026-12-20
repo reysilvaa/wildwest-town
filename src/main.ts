@@ -24,6 +24,7 @@ import { initBubbleChat } from "@/ui/bubble-chat.js";
 import { requestAIDialogue } from "@/services/ai-dialogue.js";
 import { initBuildingPanels } from "@/ui/building-panel.js";
 import { initInspector } from "@/ui/inspector.js";
+import { initPauseControl } from "@/ui/pause.js";
 import { initMobileExperience } from "@/ui/mobile.js";
 import { QUALITY } from "@/core/quality.js";
 import { initOnboarding } from "@/ui/onboarding.js";
@@ -202,9 +203,13 @@ Object.assign(window, {
   },
 });
 
+const pauseCtrl = initPauseControl();
+
 window.addEventListener("keydown", (e) => {
   if (isTypingTarget(e.target)) return;
-  if (e.key.toLowerCase() === "u") (window as unknown as { triggerDuel: () => void }).triggerDuel();
+  const k = e.key.toLowerCase();
+  if (k === "u") (window as unknown as { triggerDuel: () => void }).triggerDuel();
+  else if (k === "p") pauseCtrl.toggle();
 });
 
 const timer = new THREE.Timer();
@@ -238,10 +243,11 @@ function animate() {
   const dt = Math.min(timer.getDelta(), 0.1);
   const wState = weather.getState();
 
+  const paused = pauseCtrl.isPaused();
   const mountedHorse = horses.getPlayerHorsePose();
-  if (npcControl.update(dt)) {
+  if (!paused && npcControl.update(dt)) {
     // Handled by npcControl
-  } else if (!mountedHorse) {
+  } else if (paused || !mountedHorse) {
     cameraController.update(dt);
   } else {
     const backX = mountedHorse.position.x - Math.sin(mountedHorse.rotationY) * 6.5;
@@ -256,51 +262,53 @@ function animate() {
       false
     );
   }
-  ground.update(dt, wState.condition === "rain");
-  world.update(dt);
-  weather.update(dt);
-  audio.update(dt);
-  CrowdWorld.getInstance().update(dt);
-  const npcEnv = { isRaining: wState.condition === "rain", isNight: wState.timeOfDay === "night" };
-  npcStepTimer -= dt;
-  const emitNpcSteps = npcStepTimer <= 0;
-  if (emitNpcSteps) {
-    npcStepTimer = 0.42;
-    npcStepLeft = !npcStepLeft;
-  }
-  for (let i = 0; i < npcs.length; i++) {
-    const n = npcs[i];
-    if (!n) continue;
-    n.update(dt, npcEnv);
-    if (emitNpcSteps && n.model?.root.visible && n.getState() === "WALK") {
-      const p = n.getPosition();
-      if (camera.position.distanceToSquared(p) < 625) {
-        particles.spawnFootprint(p.x, p.y, p.z, n.model.root.rotation.y, npcEnv.isRaining, npcStepLeft);
+  if (!paused) {
+    ground.update(dt, wState.condition === "rain");
+    world.update(dt);
+    weather.update(dt);
+    audio.update(dt);
+    CrowdWorld.getInstance().update(dt);
+    const npcEnv = { isRaining: wState.condition === "rain", isNight: wState.timeOfDay === "night" };
+    npcStepTimer -= dt;
+    const emitNpcSteps = npcStepTimer <= 0;
+    if (emitNpcSteps) {
+      npcStepTimer = 0.42;
+      npcStepLeft = !npcStepLeft;
+    }
+    for (let i = 0; i < npcs.length; i++) {
+      const n = npcs[i];
+      if (!n) continue;
+      n.update(dt, npcEnv);
+      if (emitNpcSteps && n.model?.root.visible && n.getState() === "WALK") {
+        const p = n.getPosition();
+        if (camera.position.distanceToSquared(p) < 625) {
+          particles.spawnFootprint(p.x, p.y, p.z, n.model.root.rotation.y, npcEnv.isRaining, npcStepLeft);
+        }
       }
     }
-  }
-  updateSpatialAudio(camera.position, controls.target, world.getBuildings(), npcs, audio);
+    updateSpatialAudio(camera.position, controls.target, world.getBuildings(), npcs, audio);
 
-  // Dynamic town population: travelers periodically arrive from frontier gates when departed slots exist
-  arrivalTimer -= dt;
-  if (arrivalTimer <= 0) {
-    arrivalTimer = 16 + Math.random() * 18;
-    const departed = npcs.find((n) => n.getState() === "DEPARTED");
-    if (departed) departed.arriveFromGate();
+    // Dynamic town population: travelers periodically arrive from frontier gates when departed slots exist
+    arrivalTimer -= dt;
+    if (arrivalTimer <= 0) {
+      arrivalTimer = 16 + Math.random() * 18;
+      const departed = npcs.find((n) => n.getState() === "DEPARTED");
+      if (departed) departed.arriveFromGate();
+    }
+    horses.update(dt, npcs);
+    stagecoach.update(dt);
+    const nightLevel = wState.timeOfDay === "night" ? 1 : wState.timeOfDay === "sunset" ? 0.55 : 0;
+    updateNPCLanterns(scene, npcs, camera, wState.timeOfDay === "night" ? 1 : wState.timeOfDay === "sunset" ? 0.4 : 0);
+    conversations.update(dt, wState.timeOfDay === "day" && wState.condition === "clear");
+    tumbleweeds.update(dt, buildingBoxes, wState.condition === "dust" ? 2.4 : 1);
+    hawks.update(dt);
+    particles.update(dt, nightLevel);
+    clouds.update(dt, wState);
   }
-  horses.update(dt, npcs);
-  stagecoach.update(dt);
-  const nightLevel = wState.timeOfDay === "night" ? 1 : wState.timeOfDay === "sunset" ? 0.55 : 0;
-  updateNPCLanterns(scene, npcs, camera, wState.timeOfDay === "night" ? 1 : wState.timeOfDay === "sunset" ? 0.4 : 0);
-  conversations.update(dt, wState.timeOfDay === "day" && wState.condition === "clear");
-  bubbleChat.update(camera, dt);
+  bubbleChat.update(camera, paused ? 0 : dt);
   buildingPanels.update(camera);
   propPlacer.update();
   inspector.update(dt);
-  tumbleweeds.update(dt, buildingBoxes, wState.condition === "dust" ? 2.4 : 1);
-  hawks.update(dt);
-  particles.update(dt, nightLevel);
-  clouds.update(dt, wState);
   controls.update(dt);
 
   // Throttle dynamic shadow map updates based on hardware tier + runtime FPS

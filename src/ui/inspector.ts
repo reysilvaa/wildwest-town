@@ -4,6 +4,12 @@ import type { TownCameraControls } from "@/core/scene.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import { triggerBuildingDoor, type InteractiveBuilding } from "@/environment/world/town.js";
 import { InspectorPreview, type PreviewTarget as Target } from "@/ui/preview.js";
+import {
+  getWardrobeSignature,
+  handleWardrobeSlider,
+  renderWardrobeSection,
+  runWardrobeAction,
+} from "@/ui/wardrobe-panel.js";
 
 export interface InspectorOptions {
   scene: THREE.Scene;
@@ -100,11 +106,15 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
   let following = false;
   let lastReply = "";
   let typingLock = false;
+  let wardrobeOpen = false;
+  let wardrobeBusy = false;
   function select(target: Target) {
     selected = target;
     following = false;
     lastReply = "";
     typingLock = false;
+    wardrobeOpen = false;
+    wardrobeBusy = false;
     renderDrawer(true);
   }
 
@@ -118,19 +128,20 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
       const n = selected.npc, p = n.getPosition(), st = n.getState(), act = n.getCurrentActivity(), bldg = n.getCurrentBuilding();
       const isDead = st === "DEAD";
       const isControlled = getControlledNPC?.()?.id === n.id;
-      const sig = `n:${n.id}:${st}:${act}:${bldg ?? ""}:${following ? 1 : 0}:${isControlled ? 1 : 0}:${lastReply}:${p.x.toFixed(0)},${p.z.toFixed(0)}`;
+      const sig = `n:${n.id}:${st}:${act}:${bldg ?? ""}:${following ? 1 : 0}:${isControlled ? 1 : 0}:${wardrobeOpen ? 1 : 0}:${wardrobeBusy ? 1 : 0}:${getWardrobeSignature(n.model?.root)}:${lastReply}:${p.x.toFixed(0)},${p.z.toFixed(0)}`;
       if (!force && sig === lastSig) return;
       lastSig = sig;
       const replyHtml = !isDead && lastReply
         ? `<div class="insp-reply" style="margin:6px 0 8px;padding:7px 9px;border-radius:7px;background:rgba(107,68,42,0.16);font-size:12px;font-style:italic;color:#2c1810">"${lastReply}"</div>`
         : "";
+      const wardrobeHtml = !isDead && wardrobeOpen && n.model?.root ? renderWardrobeSection(n.model.root, wardrobeBusy) : "";
       const interactHtml = isDead
         ? `<div style="margin:10px 0 4px;padding:8px;border-radius:7px;background:rgba(120,18,18,0.14);color:#6e1414;font-size:12px;font-style:italic;text-align:center">Rest in peace. Fallen in a frontier duel.</div>`
-        : `${replyHtml}` +
+        : `${replyHtml}${wardrobeHtml}` +
           `<form class="insp-chat" style="display:flex;gap:6px;margin:8px 0">` +
           `<input type="text" placeholder="Ask ${n.name}..." maxlength="90" style="flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid rgba(107,68,42,0.45);background:rgba(255,248,236,0.9);color:#2c1810;font-size:12px"/>` +
           `<button class="insp-btn alt" type="submit" style="flex:0 0 auto;padding:6px 10px;font-size:11px">Ask</button></form>` +
-          `<div class="insp-acts"><button class="insp-btn" data-act="control">${isControlled ? "Release" : "Control"}</button><button class="insp-btn" data-act="follow">${following ? "Unfollow" : "Follow"}</button><button class="insp-btn alt" data-act="talk">Greet</button></div>`;
+          `<div class="insp-acts"><button class="insp-btn" data-act="control">${isControlled ? "Release" : "Control"}</button><button class="insp-btn ${wardrobeOpen ? "" : "alt"}" data-act="w-toggle">Wardrobe</button><button class="insp-btn" data-act="follow">${following ? "Unfollow" : "Follow"}</button><button class="insp-btn alt" data-act="talk">Greet</button></div>`;
       body.innerHTML =
         `<div class="insp-head"><img class="insp-av" src="${n.getPortraitUrl()}" alt="${n.name}"/><div>` +
         `<div class="insp-name">${n.name}</div><div class="insp-tags"><span class="insp-tag red">${isDead ? "DECEASED" : st}</span><span class="insp-tag">${n.getZone()}</span></div></div>` +
@@ -170,18 +181,25 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
   }
 
   body.addEventListener("focusin", (e) => {
-    if (e.target instanceof HTMLInputElement && selected?.kind === "npc") {
+    if (e.target instanceof HTMLInputElement && e.target.type === "text" && selected?.kind === "npc") {
       typingLock = true;
       selected.npc.pause(15);
       selected.npc.faceTarget(camera.position, 15);
     }
   });
   body.addEventListener("focusout", (e) => {
-    if (e.target instanceof HTMLInputElement) {
+    if (e.target instanceof HTMLInputElement && e.target.type === "text") {
       // Keep lock if focus moved to the Ask submit button inside the same drawer
       if (e.relatedTarget instanceof Node && body.contains(e.relatedTarget)) return;
       typingLock = false;
     }
+  });
+
+  body.addEventListener("input", (e) => {
+    const inp = e.target;
+    if (!(inp instanceof HTMLInputElement) || !inp.dataset.slide || selected?.kind !== "npc") return;
+    const root = selected.npc.model?.root;
+    if (root) handleWardrobeSlider(inp, root, () => preview.setTarget(selected));
   });
 
   body.addEventListener("submit", async (e) => {
@@ -224,6 +242,22 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
     else if (act === "talk" && selected?.kind === "npc") { selected.npc.faceTarget(camera.position, 4.5); selected.npc.pause(3.5); onTalk?.(selected.npc); }
     else if (act === "door" && selected?.kind === "building") triggerBuildingDoor(selected.building, 3.0);
     else if (act === "next-song") { onNextSaloonTrack?.(); renderDrawer(true); }
+    else if (act === "w-toggle" && selected?.kind === "npc") {
+      wardrobeOpen = !wardrobeOpen;
+      renderDrawer(true);
+    }
+    else if (act && selected?.kind === "npc" && !wardrobeBusy) {
+      const root = selected.npc.model?.root;
+      const job = root ? runWardrobeAction(act, el.dataset.val, root) : null;
+      if (!job) return;
+      wardrobeBusy = true;
+      renderDrawer(true);
+      void job.finally(() => {
+        wardrobeBusy = false;
+        preview.setTarget(selected);
+        renderDrawer(true);
+      });
+    }
   });
 
   domElement.addEventListener("pointermove", (e) => {

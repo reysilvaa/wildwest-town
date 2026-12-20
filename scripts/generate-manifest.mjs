@@ -41,6 +41,13 @@ const manifest = {
   },
   npc: {
     characters: scanGlbs("npc/characters").map((e) => e.url),
+    heads: scanGlbs("npc/heads").map((e) => e.url),
+    hands: scanGlbs("npc/hands").map((e) => e.url),
+    outfits: scanGlbs("npc/outfits").map((e) => e.url),
+    tops: scanGlbs("npc/tops").map((e) => e.url),
+    bottoms: scanGlbs("npc/bottoms").map((e) => e.url),
+    footwear: scanGlbs("npc/footwear").map((e) => e.url),
+    accessories: scanGlbs("npc/accessories").map((e) => e.url),
     hats: scanGlbs("npc/hats").map((e) => e.url),
     holsters: scanGlbs("npc/holsters").map((e) => e.url),
     lanterns: scanGlbs("npc/lanterns").map((e) => e.url),

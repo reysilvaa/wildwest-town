@@ -85,7 +85,7 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
   } = options;
 
   const makeLoop = (src: string) =>
-    new Howl({ src: [src], loop: true, volume: 0, preload: true });
+    new Howl({ src: [src], loop: true, volume: 0, preload: false });
 
   const bgm: Record<TimeOfDay, Howl> = {
     day: makeLoop(dayBgmUrl),
@@ -125,13 +125,13 @@ export function initAudio(options: AudioOptions = {}): AudioSystem {
     saloonTrack = h;
     return h;
   }
-  const thunder = new Howl({ src: [thunderAudioUrl], volume: thunderVolume, preload: true });
-  const churchBell = new Howl({ src: [bellAudioUrl], volume: 0.55, preload: true });
-  const eagleCry = new Howl({ src: [eagleAudioUrl], volume: 0.28, preload: true });
-  const horseSnort = new Howl({ src: [snortAudioUrl], volume: 0.35, preload: true });
-  const banjo = new Howl({ src: [banjoAudioUrl], volume: 0.36, preload: true });
+  const thunder = new Howl({ src: [thunderAudioUrl], volume: thunderVolume, preload: false });
+  const churchBell = new Howl({ src: [bellAudioUrl], volume: 0.55, preload: false });
+  const eagleCry = new Howl({ src: [eagleAudioUrl], volume: 0.28, preload: false });
+  const horseSnort = new Howl({ src: [snortAudioUrl], volume: 0.35, preload: false });
+  const banjo = new Howl({ src: [banjoAudioUrl], volume: 0.36, preload: false });
   const gunshots = [1, 2, 3, 4, 5].map(
-    (n) => new Howl({ src: [`/bgm/sfx/gunshot-${n}.ogg`], volume: 0.5, preload: true })
+    (n) => new Howl({ src: [`/bgm/sfx/gunshot-${n}.ogg`], volume: 0.5, preload: false })
   );
 
   let currentTime: TimeOfDay = initialTime;
