@@ -1,7 +1,8 @@
 import * as THREE from "three";
-import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
-import { QUALITY } from "@/core/quality.js";
-import { aimBoneLocal } from "@/core/rig.js";
+import { getModelsManifest, loadGLTF } from "@/core/assets/loader.js";
+import { QUALITY } from "@/core/engine/quality.js";
+import { aimBoneLocal } from "@/core/assets/rig.js";
+import { NPC_BONES } from "@/core/constants/rig.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import type { NPCModel } from "@/entities/npc/modular.js";
 
@@ -40,7 +41,7 @@ export async function attachNPCLantern(root: THREE.Group): Promise<THREE.Group |
   if (Math.random() > 0.32) return undefined;
   const manifest = await getModelsManifest();
   const lanternUrl = manifest.npc.lanterns[0];
-  const rightHand = root.getObjectByName("RightHand_043");
+  const rightHand = root.getObjectByName(NPC_BONES.rightHand);
   if (!lanternUrl || !rightHand) return undefined;
 
   try {
@@ -75,9 +76,9 @@ export function applyLanternArmPose(model: NPCModel): void {
   const lantern = model.lantern;
   if (!lantern || !lantern.visible) return;
   const root = model.root;
-  const rightArm = root.getObjectByName("RightArm_039");
-  const rightForeArm = root.getObjectByName("RightForeArm_040");
-  const rightHand = root.getObjectByName("RightHand_043");
+  const rightArm = root.getObjectByName(NPC_BONES.rightArm);
+  const rightForeArm = root.getObjectByName(NPC_BONES.rightForeArm);
+  const rightHand = root.getObjectByName(NPC_BONES.rightHand);
   if (!rightArm || !rightForeArm || !rightHand) return;
 
   aimBoneLocal(root, rightArm, rightForeArm, -0.78, -0.35, 0.52);

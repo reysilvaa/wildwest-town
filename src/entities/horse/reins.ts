@@ -146,3 +146,20 @@ export function updateReinStrip(parentRoot: THREE.Object3D, rein: ReinStrip): vo
   rein.posAttr.needsUpdate = true;
   rein.mesh.geometry.computeVertexNormals();
 }
+
+/**
+ * Creates left/right dynamic reins between horse bit bones and rider hand bones.
+ */
+export function bindReins(
+  parentRoot: THREE.Object3D,
+  bitL: THREE.Object3D | undefined,
+  bitR: THREE.Object3D | undefined,
+  handL: THREE.Object3D | undefined,
+  handR: THREE.Object3D | undefined
+): ReinStrip[] | undefined {
+  if (!bitL || !bitR || !handL || !handR) return undefined;
+  const left = createReinStrip(bitL, handL);
+  const right = createReinStrip(bitR, handR);
+  parentRoot.add(left.mesh, right.mesh);
+  return [left, right];
+}

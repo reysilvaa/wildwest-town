@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
+import { getModelsManifest, loadGLTF } from "@/core/assets/loader.js";
+import { NPC_BONES } from "@/core/constants/rig.js";
 import { attachNPCLantern } from "@/entities/npc/lantern.js";
 
 export interface NPCModel {
@@ -200,10 +201,10 @@ export async function assembleModularCharacter(
   };
 
   if (config.accessoryUrl) {
-    await attachSocketProp(config.accessoryUrl, "Head_08", config.hatColor, "hat");
+    await attachSocketProp(config.accessoryUrl, NPC_BONES.head, config.hatColor, "hat");
   }
   if (config.holsterUrl) {
-    await attachSocketProp(config.holsterUrl, "Hips_01", config.holsterColor, "holster");
+    await attachSocketProp(config.holsterUrl, NPC_BONES.hips, config.holsterColor, "holster");
   }
 
   const lantern = await attachNPCLantern(root);

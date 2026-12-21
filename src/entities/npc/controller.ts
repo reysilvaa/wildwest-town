@@ -1,15 +1,15 @@
 import * as THREE from "three";
 import { assembleModularCharacter, getRandomHatUrl, getRandomModularConfig, type NPCModel } from "@/entities/npc/modular.js";
 import { randomizeNPCWardrobe } from "@/entities/npc/wardrobe.js";
-import { getGroundHeightOnly } from "@/environment/terrain/height.js";
-import { CollisionWorld } from "@/core/collision.js";
-import { CrowdWorld } from "@/core/crowd.js";
-import { createNPCRagdoll, type NPCRagdoll } from "@/core/ragdoll.js";
-import { triggerBuildingDoor, type InteractiveBuilding } from "@/environment/world/town.js";
+import { getGroundHeightOnly } from "@/core/math/terrain-height.js";
+import { CollisionWorld } from "@/core/physics/collision.js";
+import { CrowdWorld } from "@/core/physics/crowd.js";
+import { createNPCRagdoll, type NPCRagdoll } from "@/core/physics/ragdoll.js";
+import { triggerBuildingDoor, type InteractiveBuilding } from "@/world/town/town.js";
 import { applyLanternArmPose } from "@/entities/npc/lantern.js";
-import { IS_MOBILE } from "@/ui/mobile.js";
-import { applyNPCStandoffPose, applyNPCTurnLead, getSharedNPCAnimations, setNPCRevolverVisible } from "@/entities/npc/animations.js";
-import { RDR_LOCOMOTION_CONFIG } from "@/constants/game.js";
+import { IS_MOBILE } from "@/core/engine/platform.js";
+import { applyNPCStandoffPose, getSharedNPCAnimations, setNPCRevolverVisible } from "@/entities/npc/animations.js";
+import { RDR_LOCOMOTION_CONFIG } from "@/core/constants/game.js";
 import {
   TOWN_GATES,
   loadNPCData,
@@ -476,11 +476,6 @@ export class NPC implements NPCController {
             const moveAngle = Math.atan2(av.x, av.z);
             this.targetRotation.setFromAxisAngle(this.yAxis, moveAngle);
             this.model.root.quaternion.slerp(this.targetRotation, Math.min(1, 4.5 * dt));
-            const curYaw = new THREE.Euler().setFromQuaternion(this.model.root.quaternion, "YXZ").y;
-            let yawDiff = moveAngle - curYaw;
-            while (yawDiff > Math.PI) yawDiff -= Math.PI * 2;
-            while (yawDiff < -Math.PI) yawDiff += Math.PI * 2;
-            applyNPCTurnLead(this.model.root, THREE.MathUtils.clamp(yawDiff * 1.4, -1, 1), 0);
             this.fadeToAction("Walk", 0.2);
             if (this.activeAction && this.currentActionName === "Walk") {
               this.activeAction.setEffectiveTimeScale(Math.max(0.55, Math.min(1.85, Math.sqrt(speedSq) / 1.25)));

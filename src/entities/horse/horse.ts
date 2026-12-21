@@ -1,35 +1,37 @@
 import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
-import { getGroundHeightOnly } from "@/environment/terrain/height.js";
-import { CollisionWorld } from "@/core/collision.js";
-import { type NPCRagdoll } from "@/core/ragdoll.js";
-import { isPressed } from "@/control/keyboard.js";
-import { CrowdWorld } from "@/core/crowd.js";
-import { HorseGallopMovement, HorseTrotMovement, type BaseMovement } from "@/gameplay/locomotion.js";
+import { getModelsManifest, loadGLTF } from "@/core/assets/loader.js";
+import { getGroundHeightOnly } from "@/core/math/terrain-height.js";
+import { CollisionWorld } from "@/core/physics/collision.js";
+import { type NPCRagdoll } from "@/core/physics/ragdoll.js";
+import { CrowdWorld } from "@/core/physics/crowd.js";
+import { HorseGallopMovement, HorseTrotMovement, type BaseMovement } from "@/systems/gameplay/locomotion.js";
 import { attachHorseRider, ejectRiderRagdoll, syncRiderToSaddle } from "@/entities/horse/rider.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import type { NPCModel } from "@/entities/npc/modular.js";
-import { QUALITY } from "@/core/quality.js";
-import { createReinStrip, updateReinStrip, type ReinStrip } from "@/entities/horse/reins.js";
+import { QUALITY } from "@/core/engine/quality.js";
+import { bindReins, createReinStrip, updateReinStrip, type ReinStrip } from "@/entities/horse/reins.js";
 import { type HorseCollider } from "@/entities/horse/collision.js";
+import { DATA_URLS } from "@/core/constants/game.js";
+import { ENTITY_DIMENSIONS, HORSE_BONES, NPC_BONES } from "@/core/constants/rig.js";
+import { normalizeModelScale } from "@/core/assets/model-utils.js";
+import { wrapAngle, smoothstep } from "@/core/math/math.js";
+import { updateDeadHorse, updatePlayerHorse } from "@/entities/horse/horse-player.js";
 
 export type { HorseCollider };
 import {
-  applyHorseTurnLook,
   cacheHorseBones,
   cacheRiderBones,
   OVERLAY_BONE_NAMES,
   poseRider,
   poseRiderMountDismount,
-  smoothstep,
   updateHorseOverlay,
   type HorseAnimState,
   type RiderBones,
 } from "@/entities/horse/animation.js";
 
-const HORSE_DATA_URL = "/models/horse_data.json";
-const TARGET_HEIGHT = 1.62;
+const HORSE_DATA_URL = DATA_URLS.horseData;
+const TARGET_HEIGHT = ENTITY_DIMENSIONS.horseTargetHeight;
 
 interface HorseSpawn {
   pos: [number, number];
@@ -63,6 +65,9 @@ interface HorseInstance extends HorseAnimState {
   idleAction: THREE.AnimationAction | null;
   walkAction: THREE.AnimationAction | null;
   runAction: THREE.AnimationAction | null;
+  deathAction?: THREE.AnimationAction | null;
+  dead?: boolean;
+  deathVelY?: number;
   patrol?: [number, number][];
   speed: number;
   curSpeed: number;
@@ -79,6 +84,7 @@ export interface HorseSystem {
   getColliders: () => HorseCollider[];
   togglePlayerMount: (refPos: THREE.Vector3, riderModel?: NPCModel) => boolean;
   getPlayerHorsePose: () => { position: THREE.Vector3; rotationY: number; speed: number } | null;
+  damageAt: (point: THREE.Vector3, impulseDir?: THREE.Vector3) => boolean;
 }
 
 const RIDER_NAMES = ["Marshal Vance", "Ranger Cole", "Scout Boone", "Sheriff Garrett", "Deputy Harlan"];
@@ -115,6 +121,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         gallopAnimGltf,
         grazeAnimGltf,
         rearAnimGltf,
+        deathAnimGltf,
       ] = await Promise.all([
         loadGLTF(horseUrl),
         manifest.animations.npc["ride_001"] ? loadGLTF(manifest.animations.npc["ride_001"]) : Promise.resolve(null),
@@ -125,6 +132,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         loadHorseAnim("gallop"),
         loadHorseAnim("graze_loop"),
         loadHorseAnim("rear"),
+        loadHorseAnim("death"),
       ]);
       sharedRideClip = rideGltf?.animations?.[0] ?? null;
 
@@ -133,13 +141,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         QUALITY.tier === "low" ? 5 : QUALITY.tier === "medium" ? 6 : data.spawns.length
       );
 
-      const baseBox = new THREE.Box3().setFromObject(gltf.scene);
-      const baseCenter = baseBox.getCenter(new THREE.Vector3());
-      const rawHeight = baseBox.max.y - baseBox.min.y;
-      const normScale = rawHeight > 0.001 ? TARGET_HEIGHT / rawHeight : 0.01;
-      const xOffset = -baseCenter.x * normScale;
-      const yOffset = -baseBox.min.y * normScale;
-      const zOffset = -baseCenter.z * normScale;
+      const { scale: normScale, xOffset, yOffset, zOffset } = normalizeModelScale(gltf.scene, TARGET_HEIGHT, true);
 
       const idleClip = idleAnimGltf?.animations?.[0] ?? gltf.animations.find((a) => /idle/i.test(a.name)) ?? gltf.animations[0] ?? null;
       const walkClip = walkAnimGltf?.animations?.[0] ?? gltf.animations.find((a) => /walk/i.test(a.name)) ?? null;
@@ -147,6 +149,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
       const runClip = gallopAnimGltf?.animations?.[0] ?? gltf.animations.find((a) => /gallop|run/i.test(a.name)) ?? null;
       const eatClip = grazeAnimGltf?.animations?.[0] ?? gltf.animations.find((a) => /graze|eat/i.test(a.name)) ?? null;
       const rearClip = rearAnimGltf?.animations?.[0] ?? gltf.animations.find((a) => /rear/i.test(a.name)) ?? null;
+      const deathClip = deathAnimGltf?.animations?.[0] ?? null;
       const rideClip = rideGltf?.animations?.[0] ?? null;
       const npcIdleClip = npcIdleGltf?.animations?.[0] ?? null;
       const drinkClip = eatClip;
@@ -180,6 +183,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         const moveClip = speed > 3.5 && runClip ? runClip : speed > 2.2 && trotClip ? trotClip : walkClip;
         const walkAction = moveClip ? mixer.clipAction(moveClip) : null;
         const runAction = runClip ? mixer.clipAction(runClip) : null;
+        const deathAction = deathClip ? mixer.clipAction(deathClip) : null;
 
         const isPatrol = Boolean(cfg.patrol?.length && walkAction);
         if (isPatrol && walkAction) {
@@ -191,10 +195,10 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
           idleAction.play();
         }
 
-        const saddleBone = model.getObjectByName("Saddle_17") ?? model.getObjectByName("Spine_18") ?? model.getObjectByName("spine_2") ?? model.getObjectByName("spine_02_010") ?? undefined;
+        const saddleBone = model.getObjectByName(HORSE_BONES.saddle) ?? model.getObjectByName(HORSE_BONES.spine) ?? model.getObjectByName("spine_2") ?? model.getObjectByName("spine_02_010") ?? undefined;
         const rider = cfg.rider ? await attachHorseRider(root, i, rideClip, npcIdleClip).catch(() => undefined) : undefined;
         let reins: ReinStrip[] | undefined;
-        const headBone = model.getObjectByName("Head_3") ?? model.getObjectByName("head") ?? model.getObjectByName("head_019");
+        const headBone = model.getObjectByName(HORSE_BONES.head) ?? model.getObjectByName("head") ?? model.getObjectByName("head_019");
         const bitL = model.getObjectByName("reins_04_l_067") ?? headBone;
         const bitR = model.getObjectByName("reins_04_r_070") ?? headBone;
         if (rider) {
@@ -268,6 +272,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
           idleAction,
           walkAction,
           runAction,
+          deathAction,
           baseYOffset: yOffset,
           model,
           bones: cacheHorseBones(model),
@@ -405,7 +410,6 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
     }
     if (!best) return false;
     playerHorse = best;
-    best.reins?.forEach((r) => { r.mesh.visible = false; });
     horseTrot.reset();
     horseGallop.reset();
     CrowdWorld.getInstance().stopAgent(best.root.name);
@@ -416,7 +420,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
       const prevRiderRoot = best.riderRoot;
       if (prevRiderRoot) prevRiderRoot.visible = false;
       best.root.add(riderModel.root);
-      riderModel.root.scale.setScalar(0.83);
+      riderModel.root.scale.setScalar(ENTITY_DIMENSIONS.riderScale);
       riderModel.root.position.set(0, 0.42, 0.04);
       riderModel.root.rotation.set(0, 0, 0);
       if (sharedRideClip) {
@@ -427,6 +431,23 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
       best.riderMixer = riderModel.mixer;
       best.riderBones = cacheRiderBones(riderModel.root);
       best.mountState = "mounted";
+      // Bind horse reins to the player rider's hands
+      const headBone = best.model.getObjectByName(HORSE_BONES.head) ?? best.model.getObjectByName("head") ?? best.model.getObjectByName("head_019");
+      const bitL = best.model.getObjectByName("reins_04_l_067") ?? headBone;
+      const bitR = best.model.getObjectByName("reins_04_r_070") ?? headBone;
+      const handL = riderModel.root.getObjectByName(NPC_BONES.leftHandMiddle1) ?? riderModel.root.getObjectByName(NPC_BONES.leftHand);
+      const handR = riderModel.root.getObjectByName(NPC_BONES.rightHandMiddle1) ?? riderModel.root.getObjectByName(NPC_BONES.rightHand);
+      if (bitL && bitR && handL && handR) {
+        if (!best.reins || best.reins.length < 2) {
+          best.reins = bindReins(best.root, bitL, bitR, handL, handR);
+        } else {
+          best.reins[0]!.toBone = handL;
+          best.reins[0]!.toWorldPos = undefined;
+          best.reins[1]!.toBone = handR;
+          best.reins[1]!.toWorldPos = undefined;
+        }
+        best.reins?.forEach((r) => { r.mesh.visible = true; });
+      }
       attachedPlayerRider = { model: riderModel, prevParent, prevScale, prevRiderRoot };
     }
     return true;
@@ -448,71 +469,16 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
 
     for (let i = 0; i < horses.length; i++) {
       const h = horses[i]!;
+      if (h.dead) {
+        updateDeadHorse(h, dt);
+        continue;
+      }
       if (h === playerHorse) {
-        const fwd = (isPressed("w") || isPressed("arrowup") ? 1 : 0) - (isPressed("s") || isPressed("arrowdown") ? 1 : 0);
-        const turn = (isPressed("a") || isPressed("arrowleft") ? 1 : 0) - (isPressed("d") || isPressed("arrowright") ? 1 : 0);
-        const sprint = isPressed("shift") && fwd > 0;
-        const nextMover: BaseMovement = sprint ? horseGallop : horseTrot;
-        if (nextMover !== activeHorseMover) {
-          nextMover.syncSpeed(activeHorseMover.getSpeed());
-          activeHorseMover = nextMover;
-        }
-        const hitNpc = (x: number, z: number) =>
-          Boolean(npcs?.some((n) => n.model?.root.visible && Math.hypot(x - n.getPosition().x, z - n.getPosition().z) < 1.0));
-        const res = activeHorseMover.step(h.root.position, h.root.rotation.y, fwd, turn, dt, hitNpc);
-        h.root.rotation.y = res.rotY;
-        h.curSpeed = res.speed;
-        const absSpd = Math.abs(h.curSpeed);
-        const targetLean = Math.max(-0.16, Math.min(0.16, turn * (absSpd / 6.0) * 0.16));
-        h.model.rotation.z += (targetLean - h.model.rotation.z) * Math.min(1, 6 * dt);
-        h.turnBlend += (turn - h.turnBlend) * Math.min(1, 7 * dt);
-
-        const isTurningInPlace = !res.moved && turn !== 0;
-        if (res.moved || isTurningInPlace) {
-          if (res.moved) h.root.position.set(res.x, getGroundHeightOnly(res.x, res.z), res.z);
-          if (h.walkAction && !h.walkAction.isRunning()) {
-            h.idleAction?.fadeOut(0.2);
-            h.walkAction.reset().fadeIn(0.2).play();
-          }
-          if (res.moved && absSpd > 1.2 && options.onHoofDust) {
-            const backX = h.root.position.x - Math.sin(h.root.rotation.y) * 0.7;
-            const backZ = h.root.position.z - Math.cos(h.root.rotation.y) * 0.7;
-            options.onHoofDust(backX, h.root.position.y, backZ, Math.min(2.2, absSpd / 2.2));
-          }
-          if (res.moved) {
-            closestMovingDist = 0.5;
-            closestMovingSpeed = absSpd;
-          }
-        } else if (h.idleAction && !h.idleAction.isRunning()) {
-          h.walkAction?.fadeOut(0.25);
-          h.idleAction.reset().fadeIn(0.25).play();
-        }
-
-        const isMoving = absSpd > 0.25;
-        const gallop = isMoving ? smoothstep((absSpd - 2.4) / 2.8) : 0;
-        const wantRun = isMoving && gallop > 0.35 && Boolean(h.runAction);
-        if (wantRun && h.runAction && !h.runAction.isRunning()) {
-          h.walkAction?.fadeOut(0.2);
-          h.runAction.reset().fadeIn(0.2).play();
-        } else if (!wantRun && (res.moved || isTurningInPlace) && h.runAction?.isRunning()) {
-          h.runAction.fadeOut(0.2);
-          h.walkAction?.reset().fadeIn(0.2).play();
-        }
-        h.phase += dt * (isMoving ? 5.2 + gallop * 2.8 : 1.8);
-        h.mixer.timeScale = isMoving ? Math.max(0.65, Math.min(1.6, absSpd / (wantRun ? 4.2 : 1.8))) : isTurningInPlace ? 0.85 : 1.0;
-        h.mixer.update(dt);
-        applyHorseTurnLook(h, h.turnBlend);
-        if (!isMoving && !isTurningInPlace) updateHorseOverlay(h, dt);
-        // Same seated rider pipeline as autonomous riders
-        if (h.riderRoot && h.saddleBone) {
-          syncRiderToSaddle(h.root, h.saddleBone, h.riderRoot, h.phase, isMoving, gallop);
-        }
-        if (h.riderMixer) {
-          h.riderMixer.timeScale = isMoving ? 1.15 + gallop * 0.65 : 0.45;
-          h.riderMixer.update(dt);
-        }
-        if (h.riderRoot && h.riderBones) {
-          poseRider(h.root, h.riderBones, h.phase, isMoving, gallop);
+        const res = updatePlayerHorse(h, dt, activeHorseMover, horseTrot, horseGallop, npcs, options.onHoofDust);
+        activeHorseMover = res.mover;
+        if (res.moved) {
+          closestMovingDist = 0.5;
+          closestMovingSpeed = res.absSpeed;
         }
         continue;
       }
@@ -675,9 +641,7 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
         }
         if (spd > 0.12) {
           const targetAngle = Math.atan2(av.x, av.z);
-          let diff = targetAngle - h.root.rotation.y;
-          while (diff > Math.PI) diff -= Math.PI * 2;
-          while (diff < -Math.PI) diff += Math.PI * 2;
+          const diff = wrapAngle(targetAngle - h.root.rotation.y);
           const maxTurn = 2.6 * dt;
           const turnDelta = Math.max(-maxTurn, Math.min(maxTurn, diff * 4.5 * dt));
           h.root.rotation.y += turnDelta;
@@ -692,12 +656,44 @@ export function initHorses(scene: THREE.Scene, options: HorseSystemOptions = {})
     options.onHoovesUpdate?.(closestMovingDist, closestMovingSpeed);
   }
 
+  function damageAt(point: THREE.Vector3, impulseDir?: THREE.Vector3): boolean {
+    for (let i = 0; i < horses.length; i++) {
+      const h = horses[i]!;
+      if (h.dead) continue;
+      if (Math.hypot(h.root.position.x - point.x, h.root.position.z - point.z) > 2.4) continue;
+      h.dead = true;
+      h.curSpeed = 0;
+      h.mixer.stopAllAction();
+      if (h.deathAction) {
+        h.deathAction.reset().setLoop(THREE.LoopOnce, 1);
+        h.deathAction.clampWhenFinished = true;
+        h.deathAction.timeScale = 1.0;
+        h.deathAction.play();
+      }
+      h.mixer.timeScale = 1.65;
+      h.reins?.forEach((r) => { r.mesh.visible = false; });
+      CrowdWorld.getInstance().stopAgent(h.root.name);
+      if (h === playerHorse) playerHorse = null;
+      if (h.riderRoot && !h.riderDead) {
+        h.riderDead = true;
+        h.mountState = "dismounted";
+        ejectRiderRagdoll(scene, h.root, h.riderRoot, h.riderMixer, impulseDir, (rg) => {
+          if (h.riderDead && rg) h.riderRagdoll = rg;
+          else rg?.dispose();
+        });
+      }
+      return true;
+    }
+    return false;
+  }
+
   return {
     update,
     getRiders: () => riders,
     getPositions: () => horses.map((h) => h.root.position),
-    getColliders: () => horses.map((h) => ({ position: h.root.position, rotationY: h.root.rotation.y })),
+    getColliders: () => horses.filter((h) => !h.dead).map((h) => ({ position: h.root.position, rotationY: h.root.rotation.y })),
     togglePlayerMount,
     getPlayerHorsePose,
+    damageAt,
   };
 }

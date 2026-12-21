@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { NPC, type NPCOptions, type NPCController, type NPCZone } from "@/entities/npc/controller.js";
-import { CollisionWorld } from "@/core/collision.js";
-import type { InteractiveBuilding } from "@/environment/world/town.js";
-import { QUALITY } from "@/core/quality.js";
+import { CollisionWorld } from "@/core/physics/collision.js";
+import type { InteractiveBuilding } from "@/world/town/town.js";
+import { QUALITY } from "@/core/engine/quality.js";
 
 export * from "@/entities/npc/controller.js";
 export * from "@/entities/npc/modular.js";

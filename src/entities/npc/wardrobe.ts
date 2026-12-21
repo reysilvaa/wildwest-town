@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
-import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
+import { getModelsManifest, loadGLTF } from "@/core/assets/loader.js";
+import { DEFAULT_WARDROBE_CATALOG, HEAD_LABELS, OUTFIT_LABELS, OutfitCatalogEntry } from "@/core/constants/wardrobe.js";
 
 export interface WardrobeSelection {
   headIdx: number;
@@ -10,50 +11,11 @@ export interface WardrobeSelection {
   buildScale: number;
 }
 
-export interface HeadCatalogEntry {
-  label: string;
-  url: string;
-  handsUrl: string;
-}
-
-export interface OutfitCatalogEntry {
-  label: string;
-  urls: string[];
-}
-
-const HEAD_LABELS: Record<string, string> = { head_001: "Arthur", head_002: "Jokowi", head_003: "Prabowo" };
-const OUTFIT_LABELS: Record<string, string> = { suit_001: "Cowboy", suit_002: "Suit A", suit_003: "Suit B" };
-
-export const WARDROBE_CATALOG: {
-  heads: HeadCatalogEntry[];
-  outfits: OutfitCatalogEntry[];
-  hatUrl: string;
-} = {
-  heads: [
-    { label: "Arthur", url: "/models/npc/heads/head_001.glb?v=2", handsUrl: "/models/npc/hands/hands_002.glb" },
-    { label: "Jokowi", url: "/models/npc/heads/head_002.glb?v=2", handsUrl: "/models/npc/hands/hands_002.glb" },
-    { label: "Prabowo", url: "/models/npc/heads/head_003.glb?v=2", handsUrl: "/models/npc/hands/hands_003.glb" },
-  ],
-  outfits: [
-    { label: "Cowboy", urls: ["/models/npc/outfits/suit_001.glb"] },
-    { label: "Suit A", urls: ["/models/npc/outfits/suit_002.glb?v=3"] },
-    { label: "Suit B", urls: ["/models/npc/outfits/suit_003.glb", "/models/npc/footwear/boots_003.glb"] },
-    {
-      label: "Modular",
-      urls: [
-        "/models/npc/tops/shirt_001.glb",
-        "/models/npc/bottoms/pants_001.glb",
-        "/models/npc/footwear/boots_001.glb",
-        "/models/npc/accessories/suspenders_001.glb",
-      ],
-    },
-  ],
-  hatUrl: "/models/npc/hats/hat_001.glb",
-};
+export const WARDROBE_CATALOG = DEFAULT_WARDROBE_CATALOG;
 
 let manifestSynced = false;
 /** Auto-discovers any newly added heads/outfits/hats from /models/manifest.json (zero hardcoded asset list). */
-export async function syncWardrobeFromManifest(): Promise<void> {
+async function syncWardrobeFromManifest(): Promise<void> {
   if (manifestSynced) return;
   manifestSynced = true;
   try {
@@ -170,7 +132,7 @@ function getAverageSkinTone(root: THREE.Object3D, flag: "isHead" | "isHands"): T
  * Automatically harmonizes skin PBR shading and matches each NPC's hands
  * to their head's sampled skin tone (works for any future NPC/head/hand asset).
  */
-export function normalizeNPCSkinMaterials(root: THREE.Object3D): void {
+function normalizeNPCSkinMaterials(root: THREE.Object3D): void {
   const headSkin = getAverageSkinTone(root, "isHead");
   const handSkin = getAverageSkinTone(root, "isHands");
   let handCorrection: THREE.Color | null = null;
@@ -213,86 +175,86 @@ export function normalizeNPCSkinMaterials(root: THREE.Object3D): void {
   });
 }
 
-  /**
-   * Live-swaps an NPC's head, hands, outfit, and hat onto its existing SK_NPC_Base skeleton
-   * without interrupting the active AnimationMixer or detaching weapons/lanterns.
-   */
-  export async function applyNPCWardrobe(root: THREE.Group, next: Partial<WardrobeSelection>): Promise<void> {
-    await syncWardrobeFromManifest();
-    const st = Object.assign(getNPCWardrobeState(root), next);
-    let skeleton: THREE.Skeleton | null = null;
-    let attachParent: THREE.Object3D = root;
+/**
+ * Live-swaps an NPC's head, hands, outfit, and hat onto its existing SK_NPC_Base skeleton
+ * without interrupting the active AnimationMixer or detaching weapons/lanterns.
+ */
+export async function applyNPCWardrobe(root: THREE.Group, next: Partial<WardrobeSelection>): Promise<void> {
+  await syncWardrobeFromManifest();
+  const st = Object.assign(getNPCWardrobeState(root), next);
+  let skeleton: THREE.Skeleton | null = null;
+  let attachParent: THREE.Object3D = root;
 
-    root.traverse((c) => {
-      if ((c as THREE.SkinnedMesh).isSkinnedMesh && !skeleton) {
-        skeleton = (c as THREE.SkinnedMesh).skeleton;
-        if (c.parent) attachParent = c.parent;
+  root.traverse((c) => {
+    if ((c as THREE.SkinnedMesh).isSkinnedMesh && !skeleton) {
+      skeleton = (c as THREE.SkinnedMesh).skeleton;
+      if (c.parent) attachParent = c.parent;
+    }
+  });
+  if (!skeleton) return;
+
+  const headEntry = WARDROBE_CATALOG.heads[st.headIdx % WARDROBE_CATALOG.heads.length]!;
+  const outfitEntry = WARDROBE_CATALOG.outfits[st.outfitIdx % WARDROBE_CATALOG.outfits.length]!;
+  const urls: string[] = [headEntry.url, headEntry.handsUrl, ...outfitEntry.urls];
+  if (st.hat) urls.push(WARDROBE_CATALOG.hatUrl);
+
+  const loaded = await Promise.all(urls.map((u) => loadGLTF(u).catch(() => null)));
+
+  // Remove old swappable meshes (keep skeleton bones, holster, lantern, and RightHandProp revolver)
+  const toRemove: THREE.Object3D[] = [];
+  root.traverse((c) => {
+    if (!(c as THREE.Mesh).isMesh) return;
+    if (c.name === "__inspHl" || c.userData.isLantern || c.userData.isHolster) return;
+    let p: THREE.Object3D | null = c;
+    while (p && p !== root) {
+      if (p.name === "RightHandProp" || p.name === "NPC_Revolver" || /lantern|holster/i.test(p.name)) return;
+      p = p.parent;
+    }
+    toRemove.push(c);
+  });
+  for (const c of toRemove) c.parent?.remove(c);
+
+  for (let i = 0; i < loaded.length; i++) {
+    const gltf = loaded[i];
+    if (!gltf?.scene) continue;
+    const isHat = st.hat && i === loaded.length - 1;
+    const cloned = SkeletonUtils.clone(gltf.scene) as THREE.Group;
+    const meshes: THREE.Mesh[] = [];
+    cloned.traverse((child) => {
+      if ((child as THREE.Mesh).isMesh && !child.name.toLowerCase().includes("icosphere")) {
+        meshes.push(child as THREE.Mesh);
       }
     });
-    if (!skeleton) return;
-
-    const headEntry = WARDROBE_CATALOG.heads[st.headIdx % WARDROBE_CATALOG.heads.length]!;
-    const outfitEntry = WARDROBE_CATALOG.outfits[st.outfitIdx % WARDROBE_CATALOG.outfits.length]!;
-    const urls: string[] = [headEntry.url, headEntry.handsUrl, ...outfitEntry.urls];
-    if (st.hat) urls.push(WARDROBE_CATALOG.hatUrl);
-
-    const loaded = await Promise.all(urls.map((u) => loadGLTF(u).catch(() => null)));
-
-    // Remove old swappable meshes (keep skeleton bones, holster, lantern, and RightHandProp revolver)
-    const toRemove: THREE.Object3D[] = [];
-    root.traverse((c) => {
-      if (!(c as THREE.Mesh).isMesh) return;
-      if (c.name === "__inspHl" || c.userData.isLantern || c.userData.isHolster) return;
-      let p: THREE.Object3D | null = c;
-      while (p && p !== root) {
-        if (p.name === "RightHandProp" || p.name === "NPC_Revolver" || /lantern|holster/i.test(p.name)) return;
-        p = p.parent;
-      }
-      toRemove.push(c);
-    });
-    for (const c of toRemove) c.parent?.remove(c);
-
-    for (let i = 0; i < loaded.length; i++) {
-      const gltf = loaded[i];
-      if (!gltf?.scene) continue;
-      const isHat = st.hat && i === loaded.length - 1;
-      const cloned = SkeletonUtils.clone(gltf.scene) as THREE.Group;
-      const meshes: THREE.Mesh[] = [];
-      cloned.traverse((child) => {
-        if ((child as THREE.Mesh).isMesh && !child.name.toLowerCase().includes("icosphere")) {
-          meshes.push(child as THREE.Mesh);
-        }
-      });
-      for (const mesh of meshes) {
-        if (isHat) mesh.userData.isHat = true;
-        if (i === 0) mesh.userData.isHead = true;
-        if (i === 1) mesh.userData.isHands = true;
-        mesh.castShadow = true;
-        mesh.receiveShadow = !/head|eye|teeth|lash|cornea/i.test(mesh.name);
-        if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
-          const sm = mesh as THREE.SkinnedMesh;
-          sm.frustumCulled = false;
-          sm.bind(skeleton, sm.bindMatrix);
-          attachParent.add(sm);
-        } else if (isHat) {
-          const hatSocket = root.getObjectByName("Socket_Head_Hat") ?? (skeleton as THREE.Skeleton).getBoneByName("Head_08");
-          (hatSocket ?? root).add(mesh);
-        } else {
-          attachParent.add(mesh);
-        }
+    for (const mesh of meshes) {
+      if (isHat) mesh.userData.isHat = true;
+      if (i === 0) mesh.userData.isHead = true;
+      if (i === 1) mesh.userData.isHands = true;
+      mesh.castShadow = true;
+      mesh.receiveShadow = !/head|eye|teeth|lash|cornea/i.test(mesh.name);
+      if ((mesh as THREE.SkinnedMesh).isSkinnedMesh) {
+        const sm = mesh as THREE.SkinnedMesh;
+        sm.frustumCulled = false;
+        sm.bind(skeleton, sm.bindMatrix);
+        attachParent.add(sm);
+      } else if (isHat) {
+        const hatSocket = root.getObjectByName("Socket_Head_Hat") ?? (skeleton as THREE.Skeleton).getBoneByName("Head_08");
+        (hatSocket ?? root).add(mesh);
+      } else {
+        attachParent.add(mesh);
       }
     }
-
-    normalizeNPCSkinMaterials(root);
-    applyNPCBodyScale(root, st.heightScale, st.buildScale);
   }
 
-  export function randomizeNPCWardrobe(root: THREE.Group): Promise<void> {
-    return applyNPCWardrobe(root, {
-      headIdx: Math.floor(Math.random() * WARDROBE_CATALOG.heads.length),
-      outfitIdx: Math.floor(Math.random() * WARDROBE_CATALOG.outfits.length),
-      hat: Math.random() < 0.72,
-      heightScale: +(0.80 + Math.random() * 0.12).toFixed(2),
-      buildScale: +(0.93 + Math.random() * 0.16).toFixed(2),
-    });
-  }
+  normalizeNPCSkinMaterials(root);
+  applyNPCBodyScale(root, st.heightScale, st.buildScale);
+}
+
+export function randomizeNPCWardrobe(root: THREE.Group): Promise<void> {
+  return applyNPCWardrobe(root, {
+    headIdx: Math.floor(Math.random() * WARDROBE_CATALOG.heads.length),
+    outfitIdx: Math.floor(Math.random() * WARDROBE_CATALOG.outfits.length),
+    hat: Math.random() < 0.72,
+    heightScale: +(0.80 + Math.random() * 0.12).toFixed(2),
+    buildScale: +(0.93 + Math.random() * 0.16).toFixed(2),
+  });
+}

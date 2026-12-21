@@ -11,7 +11,8 @@
     "build": "tsc --noEmit && vite build",
     "postbuild": "node scripts/compress-models.mjs && node scripts/minify-json.mjs",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "validate": "node scripts/validate-assets.mjs"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

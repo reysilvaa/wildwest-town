@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { aimBoneLocal } from "@/core/rig.js";
+import { aimBoneLocal } from "@/core/assets/rig.js";
+import { smoothstep } from "@/core/math/math.js";
 
 export const OVERLAY_BONE_NAMES = [
   "Neck_5",
@@ -114,45 +115,9 @@ export interface HorseAnimState {
   overlayCooldown: number;
 }
 
-export function smoothstep(t: number): number {
-  const c = Math.max(0, Math.min(1, t));
-  return c * c * (3 - 2 * c);
-}
+// smoothstep re-exported from @/core/math/math.js
 
-export function applyHorseGallop(h: HorseAnimState, weight: number): void {
-  const m = h.model;
-  if (weight <= 0.005) {
-    m.position.y = h.baseYOffset;
-    return;
-  }
-  const b = h.bones;
-  const p = h.phase * 1.15;
-  m.position.y = h.baseYOffset + Math.sin(p) * 0.035 * weight;
 
-  if (b.spine) b.spine.rotation.z += Math.sin(p) * 0.11 * weight;
-  if (b.pelvis) b.pelvis.rotation.z -= Math.sin(p) * 0.09 * weight;
-
-  const fL = Math.sin(p);
-  const fR = Math.sin(p - 0.5);
-  const fKneeL = 0.5 - 0.5 * fL;
-  const fKneeR = 0.5 - 0.5 * fR;
-  if (b.uArmL) b.uArmL.rotation.z += fL * 0.48 * weight;
-  if (b.lArmL) b.lArmL.rotation.z += fKneeL * fKneeL * 0.72 * weight;
-  if (b.uArmR) b.uArmR.rotation.z += fR * 0.48 * weight;
-  if (b.lArmR) b.lArmR.rotation.z += fKneeR * fKneeR * 0.72 * weight;
-
-  const hL = Math.sin(p + Math.PI);
-  const hR = Math.sin(p + Math.PI - 0.5);
-  const hTuckL = 0.5 + 0.5 * hL;
-  const hTuckR = 0.5 + 0.5 * hR;
-  if (b.uLegL) b.uLegL.rotation.z += hL * 0.52 * weight;
-  if (b.lLegL) b.lLegL.rotation.z -= hTuckL * hTuckL * 0.55 * weight;
-  if (b.uLegR) b.uLegR.rotation.z += hR * 0.52 * weight;
-  if (b.lLegR) b.lLegR.rotation.z -= hTuckR * hTuckR * 0.55 * weight;
-
-  if (b.neck) b.neck.rotation.z -= (0.10 + Math.sin(p) * 0.08) * weight;
-  if (b.tail) b.tail.rotation.z += (0.30 + Math.sin(p * 2) * 0.06) * weight;
-}
 
 export function applyHorseTurnLook(h: HorseAnimState, turnAmount: number): void {
   if (Math.abs(turnAmount) < 0.005) return;

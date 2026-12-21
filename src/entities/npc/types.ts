@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import type { NPCModel } from "@/entities/npc/modular.js";
-import type { InteractiveBuilding } from "@/environment/world/town.js";
+import type { InteractiveBuilding } from "@/world/town/town.js";
 
 export type NPCState =
   | "IDLE"

@@ -1,8 +1,21 @@
+import type * as THREE from "three";
 import type { NPCController } from "@/entities/npc/npc.js";
-import type { BubbleChatSystem } from "@/ui/bubble-chat.js";
-import { CrowdWorld } from "@/core/crowd.js";
-import { BaseWorldSystem } from "@/core/system.js";
-import { requestAIDialogue } from "@/services/ai-dialogue.js";
+import { CrowdWorld } from "@/core/physics/crowd.js";
+import { BaseWorldSystem } from "@/core/engine/system.js";
+import type { TimeOfDay, WeatherCondition } from "@/core/types/world.js";
+
+export interface BubbleChatSink {
+  showBubble: (id: string, speaker: string, text: string, getPosition: () => THREE.Vector3, duration?: number) => void;
+}
+
+export type DialogueRequester = (params: {
+  speaker: string;
+  listener?: string;
+  location: string;
+  previousLine?: string;
+  timeOfDay?: TimeOfDay;
+  weather?: WeatherCondition;
+}) => Promise<string>;
 
 export interface ConversationManager {
   update: (dt: number, isDayClear?: boolean) => void;
@@ -27,10 +40,11 @@ class ConversationSystem extends BaseWorldSystem implements ConversationManager 
 
   constructor(
     private readonly npcs: NPCController[],
-    private readonly bubbleChat: BubbleChatSystem,
+    private readonly bubbleChat: BubbleChatSink,
     private readonly onStandoff?: () => void,
     private readonly onGunshot?: (loserPos: { x: number; y: number; z: number }) => void,
-    private readonly getEnv?: () => { timeOfDay: "day" | "sunset" | "night"; weather: "clear" | "rain" | "dust" }
+    private readonly getEnv?: () => { timeOfDay: "day" | "sunset" | "night"; weather: "clear" | "rain" | "dust" },
+    private readonly askDialogue?: DialogueRequester
   ) {
     super();
   }
@@ -48,23 +62,25 @@ class ConversationSystem extends BaseWorldSystem implements ConversationManager 
     npcA.pause(4.8);
     npcB.pause(4.8);
 
-    const lineA = await requestAIDialogue({
-      speaker: npcA.name,
-      listener: npcB.name,
-      location: npcA.getCurrentActivity() || "Town Street",
-      ...this.getEnv?.(),
-    });
+    const lineA =
+      (await this.askDialogue?.({
+        speaker: npcA.name,
+        listener: npcB.name,
+        location: npcA.getCurrentActivity() || "Town Street",
+        ...this.getEnv?.(),
+      })) ?? "";
     this.bubbleChat.showBubble(npcA.id, npcA.name, lineA, () => npcA.getPosition(), 4.2);
     this.activeDialogue = { npcA, npcB, step: "A_SPEAKING", stepTimer: 4.4, lineA };
   }
 
   private async triggerSoloAmbient(npc: NPCController): Promise<void> {
     if (this.activeDialogue || npc.isPaused()) return;
-    const line = await requestAIDialogue({
-      speaker: npc.name,
-      location: npc.getCurrentActivity() || "Wild West",
-      ...this.getEnv?.(),
-    });
+    const line =
+      (await this.askDialogue?.({
+        speaker: npc.name,
+        location: npc.getCurrentActivity() || "Wild West",
+        ...this.getEnv?.(),
+      })) ?? "";
     this.bubbleChat.showBubble(npc.id, npc.name, line, () => npc.getPosition(), 4.0);
   }
 
@@ -102,7 +118,7 @@ class ConversationSystem extends BaseWorldSystem implements ConversationManager 
 
     const lineA = "This town ain't big enough for the both of us.";
     this.bubbleChat.showBubble(a.id, a.name, lineA, () => a.getPosition(), 4.2);
-    void requestAIDialogue({
+    void this.askDialogue?.({
       speaker: b.name,
       listener: a.name,
       location: "High Noon Standoff on Main Street",
@@ -137,7 +153,7 @@ class ConversationSystem extends BaseWorldSystem implements ConversationManager 
         const { npcA, npcB, lineA } = this.activeDialogue;
         this.activeDialogue.step = "B_SPEAKING";
         this.activeDialogue.stepTimer = 4.4;
-        requestAIDialogue({
+        this.askDialogue?.({
           speaker: npcB.name,
           listener: npcA.name,
           location: npcB.getCurrentActivity() || "Town Street",
@@ -184,8 +200,9 @@ class ConversationSystem extends BaseWorldSystem implements ConversationManager 
 
 export const initConversationManager = (
   npcs: NPCController[],
-  bubbleChat: BubbleChatSystem,
+  bubbleChat: BubbleChatSink,
   onStandoff?: () => void,
   onGunshot?: (loserPos: { x: number; y: number; z: number }) => void,
-  getEnv?: () => { timeOfDay: "day" | "sunset" | "night"; weather: "clear" | "rain" | "dust" }
-): ConversationManager => new ConversationSystem(npcs, bubbleChat, onStandoff, onGunshot, getEnv);
+  getEnv?: () => { timeOfDay: "day" | "sunset" | "night"; weather: "clear" | "rain" | "dust" },
+  askDialogue?: DialogueRequester
+): ConversationManager => new ConversationSystem(npcs, bubbleChat, onStandoff, onGunshot, getEnv, askDialogue);

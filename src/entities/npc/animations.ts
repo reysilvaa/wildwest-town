@@ -1,6 +1,8 @@
 import * as THREE from "three";
-import { getModelsManifest, loadGLTF } from "@/environment/assets.js";
-import { aimBoneLocal } from "@/core/rig.js";
+import { getModelsManifest, loadGLTF } from "@/core/assets/loader.js";
+import { aimBoneLocal } from "@/core/assets/rig.js";
+import { NPC_BONES } from "@/core/constants/rig.js";
+import { applyShadows } from "@/core/assets/model-utils.js";
 
 const SKIP_TRACK_DEFAULT = /hand|thumb|index|middle|ring|pinky|forearm[12]|\.00[123]/i;
 const SKIP_TRACK_PISTOL = /forearm[12]|\.00[123]/i;
@@ -74,20 +76,18 @@ export async function getSharedNPCAnimations(): Promise<Map<string, THREE.Animat
   return sharedAnimCachePromise;
 }
 
-const COLT_URL = "/models/props/colt_peacemaker.glb?v=6";
 let coltTemplatePromise: Promise<THREE.Group | null> | null = null;
 
 function getColtTemplate(): Promise<THREE.Group | null> {
   if (!coltTemplatePromise) {
-    coltTemplatePromise = loadGLTF(COLT_URL)
+    coltTemplatePromise = getModelsManifest()
+      .then((m) => {
+        const url = m.props?.["colt_peacemaker"] ?? "/models/props/colt_peacemaker.glb";
+        return loadGLTF(url);
+      })
       .then((gltf) => {
         const g = gltf.scene;
-        g.traverse((c) => {
-          if ((c as THREE.Mesh).isMesh) {
-            c.castShadow = true;
-            c.receiveShadow = true;
-          }
-        });
+        applyShadows(g, true, true);
         return g;
       })
       .catch(() => null);
@@ -96,11 +96,11 @@ function getColtTemplate(): Promise<THREE.Group | null> {
 }
 
 function getOrCreateRightHandPropSocket(root: THREE.Group): THREE.Group | null {
-  const dataDriven = root.getObjectByName("Socket_RightHand_Weapon") as THREE.Group | undefined;
+  const dataDriven = root.getObjectByName(NPC_BONES.socketWeapon) as THREE.Group | undefined;
   if (dataDriven) return dataDriven;
   const existing = root.getObjectByName("RightHandProp") as THREE.Group | undefined;
   if (existing) return existing;
-  const hand = root.getObjectByName("RightHand_043");
+  const hand = root.getObjectByName(NPC_BONES.rightHand);
   if (!hand) return null;
 
   // Fallback zero-offset socket when skeleton has no embedded Socket_RightHand_Weapon.
@@ -134,33 +134,26 @@ export function setNPCRevolverVisible(root: THREE.Group, visible: boolean): void
   if (visible) poseRightHandGrip(root);
 }
 
-/**
- * No-op bone override: root-level banking & lean handle turn feel cleanly without fighting AnimationMixer.
- */
-export function applyNPCTurnLead(_root: THREE.Group, _turnNorm: number, _bankAngle = 0): void {
-  // Intentionally left to AnimationMixer + root lean/bank to prevent per-frame Euler accumulation jitter.
-}
-
 export function applyNPCStandoffPose(root: THREE.Group, mode: "none" | "ready" | "draw"): void {
   setNPCRevolverVisible(root, mode !== "none");
   if (mode !== "ready") return;
   // Only override arm for pre-draw hip-ready duel stance; "draw" / AIM is 100% animation-driven by PistolIdle/PistolShoot GLBs!
-  const rArm = root.getObjectByName("RightArm_039") ?? undefined;
-  const rFore = root.getObjectByName("RightForeArm_040") ?? undefined;
-  const rHand = root.getObjectByName("RightHand_043") ?? undefined;
-  const lArm = root.getObjectByName("LeftArm_013") ?? undefined;
-  const lFore = root.getObjectByName("LeftForeArm_014") ?? undefined;
+  const rArm = root.getObjectByName(NPC_BONES.rightArm) ?? undefined;
+  const rFore = root.getObjectByName(NPC_BONES.rightForeArm) ?? undefined;
+  const rHand = root.getObjectByName(NPC_BONES.rightHand) ?? undefined;
+  const lArm = root.getObjectByName(NPC_BONES.leftArm) ?? undefined;
+  const lFore = root.getObjectByName(NPC_BONES.leftForeArm) ?? undefined;
   aimBoneLocal(root, rArm, rFore, -0.32, -0.88, -0.18);
   aimBoneLocal(root, rFore, rHand, -0.12, -0.45, 0.88);
   aimBoneLocal(root, lArm, lFore, 0.35, -0.92, 0.12);
 }
 
 /** Separated wrist & finger armature pose for gun grip (sets absolute local rotations, never accumulates). */
-export function poseRightHandGrip(
+function poseRightHandGrip(
   root: THREE.Group,
   wrist: { x: number; y: number; z: number } = { x: 0, y: 0.15, z: 0 }
 ): void {
-  const hand = root.getObjectByName("RightHand_043");
+  const hand = root.getObjectByName(NPC_BONES.rightHand);
   if (hand) {
     hand.rotation.set(wrist.x, wrist.y, wrist.z);
   }

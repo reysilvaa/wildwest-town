@@ -1,5 +1,5 @@
 import type * as THREE from "three";
-import type { InteractiveBuilding } from "@/environment/world/town.js";
+import type { InteractiveBuilding } from "@/world/town/town.js";
 import type { NPCController, NPCEnvContext, NPCZone, TownActivity } from "@/entities/npc/types.js";
 
 export function pickNextBuilding(

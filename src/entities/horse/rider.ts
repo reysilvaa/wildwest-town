@@ -1,10 +1,12 @@
 import * as THREE from "three";
-import { getModelsManifest } from "@/environment/assets.js";
-import { getGroundHeightOnly } from "@/environment/terrain/height.js";
+import { getModelsManifest } from "@/core/assets/loader.js";
+import { getGroundHeightOnly } from "@/core/math/terrain-height.js";
 import { assembleModularCharacter, getRandomHatUrl } from "@/entities/npc/modular.js";
-import { createNPCRagdoll, type NPCRagdoll } from "@/core/ragdoll.js";
+import { createNPCRagdoll, type NPCRagdoll } from "@/core/physics/ragdoll.js";
+import { ENTITY_DIMENSIONS, NPC_BONES } from "@/core/constants/rig.js";
 
 const _saddlePos = new THREE.Vector3();
+const _hipsPos = new THREE.Vector3();
 
 export interface AttachedRider {
   root: THREE.Group;
@@ -30,7 +32,7 @@ export async function attachHorseRider(
     accessoryUrl: await getRandomHatUrl(),
   });
 
-  npcModel.root.scale.setScalar(0.83);
+  npcModel.root.scale.setScalar(ENTITY_DIMENSIONS.riderScale);
   npcModel.root.position.set(0, 0.42, 0.04);
   npcModel.root.rotation.set(0, 0, 0);
   horseRoot.add(npcModel.root);
@@ -60,7 +62,17 @@ export function syncRiderToSaddle(
   saddleBone.getWorldPosition(_saddlePos);
   horseRoot.worldToLocal(_saddlePos);
   const bob = isMoving ? Math.sin(phase * 2) * (0.015 + gallop * 0.012) : Math.sin(phase * 0.5) * 0.005;
-  riderRoot.position.set(_saddlePos.x, _saddlePos.y - 0.50 + bob, _saddlePos.z + 0.05);
+  const hips = riderRoot.getObjectByName(NPC_BONES.hips);
+  if (hips) {
+    // Normalize by aligning the actual Hips_01 bone to the saddle seat so every NPC model sits identically.
+    hips.getWorldPosition(_hipsPos);
+    horseRoot.worldToLocal(_hipsPos);
+    riderRoot.position.x += _saddlePos.x - _hipsPos.x;
+    riderRoot.position.y += _saddlePos.y + ENTITY_DIMENSIONS.riderSaddleOffsetY + bob - _hipsPos.y;
+    riderRoot.position.z += _saddlePos.z + ENTITY_DIMENSIONS.riderSaddleOffsetZ - _hipsPos.z;
+  } else {
+    riderRoot.position.set(_saddlePos.x, _saddlePos.y - 0.50 + bob, _saddlePos.z + 0.05);
+  }
 }
 
 export function ejectRiderRagdoll(

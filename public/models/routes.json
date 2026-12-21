@@ -1,0 +1,31 @@
+{
+  "stagecoach": {
+    "stopDist": 60.0,
+    "waypoints": [
+      [10.0, 0, 64.0],
+      [10.0, 0, 32.0],
+      [10.0, 0, 4.0],
+      [10.0, 0, -14.0],
+      [15.0, 0, -19.5],
+      [27.0, 0, -19.5],
+      [32.0, 0, -25.0],
+      [32.0, 0, -60.0]
+    ]
+  },
+  "railway": {
+    "trackX": -64.0,
+    "trackSegmentLen": 17.7,
+    "trackStartZ": -106.0,
+    "trackCount": 13,
+    "trainStartZ": -118.0,
+    "trainStopZ": -2.0,
+    "trainEndZ": 128.0,
+    "carsOffsetZ": -18.8,
+    "structures": [
+      { "group": "buildings", "key": "train_station_001", "offsetX": 10.2, "z": -4.0, "collider": true },
+      { "group": "kit", "key": "railway_cargo_001", "offsetX": 10.6, "z": 0.8, "collider": false },
+      { "group": "structures", "key": "railway_water_tower", "offsetX": 7.2, "z": -19.5, "collider": true },
+      { "group": "kit", "key": "railway_shed_001", "offsetX": 10.2, "z": 12.5, "collider": true }
+    ]
+  }
+}
