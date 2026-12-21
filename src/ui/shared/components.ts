@@ -8,9 +8,9 @@ export function cn(...parts: Array<string | false | null | undefined>): string {
 }
 
 export const UI_SURFACE = {
-  bar: "rounded-[2px] bg-[#0a0a0a]/90 border border-white/15 text-[#f4f4f0] shadow-[0_8px_24px_rgba(0,0,0,0.75)] backdrop-blur-md",
-  pill: "rounded-[2px] bg-[#0a0a0a]/90 border border-white/15 text-[#f4f4f0] shadow-[0_8px_24px_rgba(0,0,0,0.75)] backdrop-blur-md",
-  card: "rounded-[2px] bg-[#0a0a0a]/95 border border-white/18 text-[#f4f4f0] shadow-[0_14px_36px_rgba(0,0,0,0.85)] backdrop-blur-md",
+  bar: "bg-[#040404]/92 text-[#f4f4f0] backdrop-blur-md [clip-path:var(--torn-b)]",
+  pill: "bg-[#040404]/92 text-[#f4f4f0] backdrop-blur-md [clip-path:var(--torn-c)]",
+  card: "bg-[#040404]/96 text-[#f4f4f0] backdrop-blur-md [clip-path:var(--torn-a)]",
 } as const;
 
 export type ButtonVariant = "default" | "primary" | "destructive" | "ghost";
@@ -79,7 +79,7 @@ export interface ToastController {
 export function createToast(className = "fixed top-12 right-3 z-[10500]"): ToastController {
   const el = document.createElement("div");
   el.className = cn(
-    "px-3 py-1.5 rounded-[2px] bg-[#0a0a0a]/95 border border-[#c81e1e] text-[#f4f4f0] text-[11px] uppercase font-bold tracking-[0.1em] shadow-xl opacity-0 transition-opacity duration-300 pointer-events-none select-none",
+    "px-5 py-2.5 bg-[#040404]/95 [clip-path:var(--torn-c)] text-[#f4f4f0] text-[11px] uppercase font-bold tracking-[0.1em] shadow-xl opacity-0 transition-opacity duration-300 pointer-events-none select-none",
     className
   );
   document.body.appendChild(el);

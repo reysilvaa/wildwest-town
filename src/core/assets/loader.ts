@@ -38,7 +38,7 @@ const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath("/draco/");
 const sharedLoader = new GLTFLoader();
 sharedLoader.setDRACOLoader(dracoLoader);
-const gltfQueue = createPriorityQueue<GLTF>(8);
+const gltfQueue = createPriorityQueue<GLTF>(12);
 const assetCache = new Map<AssetKey, THREE.Group>();
 let manifestPromise: Promise<ModelsManifest> | null = null;
 let flatLookupPromise: Promise<Map<string, string>> | null = null;

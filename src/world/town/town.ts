@@ -284,8 +284,8 @@ export function loadWorld(
           window.removeEventListener("keydown", dismiss);
           loadingEl.removeEventListener("pointerdown", dismiss);
           loadingEl.style.pointerEvents = "none";
-          loadingEl.style.opacity = "0";
-          setTimeout(() => loadingEl.remove(), 700);
+          loadingEl.classList.add("is-open");
+          setTimeout(() => loadingEl.remove(), 1300);
           onLoad?.(townRoot, bbox);
         };
         window.addEventListener("keydown", dismiss, { once: true });

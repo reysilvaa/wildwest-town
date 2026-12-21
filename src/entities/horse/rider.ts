@@ -40,7 +40,9 @@ export async function attachHorseRider(
   const rideAction = rideClip ? npcModel.mixer.clipAction(rideClip) : undefined;
   const idleAction = idleClip ? npcModel.mixer.clipAction(idleClip) : undefined;
   rideAction?.play();
-  const portraitUrl = charUrl.replace("/characters/", "/portraits/").replace(/\.glb$/i, ".png");
+  const portraitUrl = charUrl.includes("/characters/")
+    ? charUrl.replace("/characters/", "/portraits/").replace(/\.glb(\?.*)?$/i, ".png")
+    : "/models/npc/portraits/npc_001.png";
   return {
     root: npcModel.root,
     mixer: npcModel.mixer,

@@ -11,11 +11,9 @@
     align-items: center;
     gap: 2px;
     min-width: 120px;
-    padding: 8px 14px;
-    background: rgba(10, 10, 10, 0.92);
-    border: 1.5px solid #c81e1e;
-    border-radius: 2px;
-    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.85);
+    padding: 12px 20px;
+    background: rgba(4, 4, 4, 0.94);
+    clip-path: var(--torn-c);
     backdrop-filter: blur(6px);
     font-family: "Chinese Rocks", "Cinzel", serif;
     font-size: 14px;
@@ -45,12 +43,10 @@
     display: flex;
     flex-direction: column;
     gap: 14px;
-    padding: 20px 22px;
-    border: 1.5px solid #c81e1e;
-    border-radius: 2px;
-    background: rgba(10, 10, 10, 0.95);
+    padding: 34px 30px 46px;
+    background: rgba(4, 4, 4, 0.96);
+    clip-path: var(--torn-a);
     backdrop-filter: blur(10px);
-    box-shadow: -10px 14px 36px rgba(0, 0, 0, 0.9);
     color: #f4f4f0;
     font-family: "Chinese Rocks", "Cinzel", serif;
     letter-spacing: 0.04em;
@@ -74,6 +70,7 @@
     padding: 0;
     border: none;
     border-radius: 0;
+    clip-path: none;
     display: grid;
     grid-template-columns: 1fr min(320px, 30vw);
     gap: 0;
@@ -116,7 +113,7 @@
     flex-shrink: 0;
     border-radius: 2px;
     overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.18);
+    border: none;
     background: radial-gradient(circle at 50% 42%, #1a1a1a 0%, #070707 100%);
     box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.8);
     cursor: grab;
@@ -164,8 +161,9 @@
     font: 900 18px 'Cinzel', Georgia, serif;
   }
   .insp-name {
-    font: 900 15px 'Cinzel', Georgia, serif;
-    color: #84181a;
+    font-family: "Chinese Rocks", "Cinzel", serif;
+    font-size: 18px;
+    color: #ef4444;
     text-transform: uppercase;
     letter-spacing: 0.05em;
     overflow: hidden;
@@ -174,21 +172,21 @@
   }
   .insp-tags { display: flex; gap: 5px; margin-top: 3px; }
   .insp-tag {
-    font: 800 10px Georgia, serif;
+    font: 400 11px "Chinese Rocks", serif;
     text-transform: uppercase;
     padding: 2px 6px;
-    border-radius: 3px;
-    background: #2c1810;
-    color: #f5e8c8;
+    border-radius: 0;
+    background: #1c1c1c;
+    color: #f4f4f0;
   }
-  .insp-tag.red { background: #84181a; }
+  .insp-tag.red { background: #b91c1c; }
   .insp-x {
     margin-left: auto;
     align-self: flex-start;
     background: none;
     border: none;
     cursor: pointer;
-    color: #7d1214;
+    color: #ef4444;
     font: 900 18px/1 sans-serif;
     padding: 2px 4px;
   }
@@ -199,8 +197,8 @@
     font-size: 12.5px;
   }
   .insp-k {
-    font: 700 10px Georgia, serif;
-    color: #6b442a;
+    font: 400 12px "Chinese Rocks", serif;
+    color: rgba(244, 244, 240, 0.55);
     text-transform: uppercase;
     letter-spacing: 0.04em;
   }
@@ -217,7 +215,7 @@
     gap: 6px;
     padding: 8px;
     border-radius: 4px;
-    background: rgba(44, 24, 16, 0.08);
+    background: rgba(255, 255, 255, 0.05);
   }
   .insp-chip {
     display: flex;
@@ -225,46 +223,46 @@
     gap: 5px;
     padding: 3px 8px 3px 3px;
     border-radius: 99px;
-    border: 1.5px solid #7d1214;
-    background: #f8edd2;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: #141414;
     cursor: pointer;
-    color: #2c1810;
-    font: 700 11px Georgia, serif;
+    color: #f4f4f0;
+    font: 400 12px "Chinese Rocks", serif;
   }
   .insp-chip img {
     width: 22px;
     height: 22px;
     border-radius: 50%;
     object-fit: cover;
-    border: 1px solid #7d1214;
+    border: 1px solid #c81e1e;
   }
   .insp-acts {
     display: flex;
-    gap: 10px;
+    flex-wrap: wrap;
+    gap: 8px;
     margin-top: auto;
-    padding-top: 10px;
-    border-top: 1px solid rgba(125, 18, 20, 0.25);
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
   }
   .insp-btn {
-    flex: 1;
+    flex: 1 1 calc(50% - 8px);
     padding: 10px 12px;
-    border-radius: 3px;
-    border: 1.5px solid #4a0a0c;
-    background: linear-gradient(180deg, #8d1a1c, #670f11);
-    box-shadow: 0 3px 8px rgba(44, 24, 16, 0.38), inset 0 0 0 1px rgba(203, 160, 67, 0.42);
+    border-radius: 0;
+    border: 1px solid #ef4444;
+    background: #b91c1c;
+    box-shadow: none;
     cursor: pointer;
-    color: #f7ebd0;
-    font: 800 11px/1.1 'Cinzel', Georgia, serif;
+    color: #ffffff;
+    font: 400 13px/1.1 "Chinese Rocks", serif;
     text-transform: uppercase;
-    letter-spacing: 0.08em;
-    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+    letter-spacing: 0.1em;
     transition: filter 0.12s ease, transform 0.12s ease;
   }
   .insp-btn:hover { filter: brightness(1.12); transform: translateY(-1px); }
   .insp-btn:active { transform: translateY(0); filter: brightness(0.95); }
   .insp-btn.alt {
-    border-color: #2c1810;
-    background: linear-gradient(180deg, #3b2317, #24130b);
-    color: #f3e2bc;
+    border-color: rgba(255, 255, 255, 0.22);
+    background: #141414;
+    color: #f4f4f0;
   }
 }

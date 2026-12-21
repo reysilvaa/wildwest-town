@@ -63,7 +63,7 @@ export function initScene(options: SceneOptions = {}): SceneContext {
   camera.position.set(...cameraPos);
 
   const renderer = new THREE.WebGLRenderer({
-    antialias: QUALITY.antialias,
+    antialias: QUALITY.antialias && QUALITY.tier === "low",
     powerPreference: "high-performance",
     precision: "mediump",
   });
@@ -139,6 +139,7 @@ export function initScene(options: SceneOptions = {}): SceneContext {
     composer.addPass(new RenderPass(scene, camera));
     const bloom = new BloomEffect({
       mipmapBlur: true,
+      resolutionScale: 0.5,
       luminanceThreshold: 1.05,
       intensity: 0.45,
     });

@@ -133,14 +133,14 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
       if (!force && sig === lastSig) return;
       lastSig = sig;
       const replyHtml = !isDead && lastReply
-        ? `<div class="insp-reply" style="margin:6px 0 8px;padding:7px 9px;border-radius:7px;background:rgba(107,68,42,0.16);font-size:12px;font-style:italic;color:#2c1810">"${lastReply}"</div>`
+        ? `<div class="insp-reply" style="margin:6px 0 8px;padding:8px 10px;background:rgba(255,255,255,0.06);font-size:13px;color:#f4f4f0">"${lastReply}"</div>`
         : "";
       const wardrobeHtml = !isDead && wardrobeOpen && n.model?.root ? renderWardrobeSection(n.model.root, wardrobeBusy) : "";
       const interactHtml = isDead
-        ? `<div style="margin:10px 0 4px;padding:8px;border-radius:7px;background:rgba(120,18,18,0.14);color:#6e1414;font-size:12px;font-style:italic;text-align:center">Rest in peace. Fallen in a frontier duel.</div>`
+        ? `<div style="margin:10px 0 4px;padding:8px;background:rgba(255,255,255,0.06);color:#ef4444;font-size:13px;text-align:center">Rest in peace. Fallen in a frontier duel.</div>`
         : `${replyHtml}${wardrobeHtml}` +
           `<form class="insp-chat" style="display:flex;gap:6px;margin:8px 0">` +
-          `<input type="text" placeholder="Ask ${n.name}..." maxlength="90" style="flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid rgba(107,68,42,0.45);background:rgba(255,248,236,0.9);color:#2c1810;font-size:12px"/>` +
+          `<input type="text" placeholder="Ask ${n.name}..." maxlength="90" style="flex:1;min-width:0;padding:7px 10px;border:1px solid rgba(255,255,255,0.2);background:#141414;color:#f4f4f0;font-size:13px;font-family:inherit;letter-spacing:.06em"/>` +
           `<button class="insp-btn alt" type="submit" style="flex:0 0 auto;padding:6px 10px;font-size:11px">Ask</button></form>` +
           `<div class="insp-acts"><button class="insp-btn" data-act="control">${isControlled ? "Release" : "Control"}</button><button class="insp-btn ${wardrobeOpen ? "" : "alt"}" data-act="w-toggle">Wardrobe</button><button class="insp-btn" data-act="follow">${following ? "Unfollow" : "Follow"}</button><button class="insp-btn alt" data-act="talk">Greet</button></div>`;
       body.innerHTML =
@@ -160,7 +160,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
       lastSig = sig;
       const occ = b.occupants.length
         ? b.occupants.map((o) => `<button class="insp-chip" data-npc="${o.id}"><img src="${o.portraitUrl}" alt="${o.name}"/>${o.name}</button>`).join("")
-        : `<small style="font-style:italic;color:#6b442a">Empty right now.</small>`;
+        : `<small style="color:#a8a39a">Empty right now.</small>`;
       const iconHtml = b.iconUrl
         ? `<img class="insp-av" src="${b.iconUrl}" alt="${b.label}"/>`
         : `<div class="insp-ic">${b.label[0]}</div>`;

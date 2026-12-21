@@ -2,6 +2,7 @@ import * as THREE from "three";
 import * as SkeletonUtils from "three/addons/utils/SkeletonUtils.js";
 import type { NPCController } from "@/entities/npc/controller.js";
 import type { InteractiveBuilding } from "@/world/town/town.js";
+import { NPC_BONES } from "@/core/constants/rig.js";
 
 export type PreviewTarget =
   | { kind: "npc"; npc: NPCController }
@@ -98,9 +99,7 @@ export class InspectorPreview {
     clone.scale.setScalar(1);
     clone.traverse((c) => {
       c.frustumCulled = false;
-      if (/lantern|revolver|pistol|gun|weapon|muzzle|flash/i.test(c.name)) {
-        c.visible = false;
-      }
+      if (/lantern|socket_.*weapon/i.test(c.name)) c.visible = false;
     });
     this.pivot.add(clone);
 
@@ -108,15 +107,15 @@ export class InspectorPreview {
     if (clip) { this.mixer = new THREE.AnimationMixer(clone); this.mixer.clipAction(clip).play(); this.mixer.update(0.016); }
     this.pivot.updateMatrixWorld(true);
 
-    const box = new THREE.Box3().setFromObject(clone);
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    clone.position.set(-center.x, -box.min.y, -center.z);
-    this.lookY = Math.max(0.75, size.y * 0.52);
-    this.camDist = Math.max(2.8, size.y * 1.95);
-    this.minDist = 1.2;
+    // Frame on the actual head bone (robust for any modular head): face-only by default, scroll out for full body.
+    const head = clone.getObjectByName(NPC_BONES.head);
+    const hp = head ? head.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3(0, 1.55, 0);
+    clone.position.set(-hp.x, 0, -hp.z);
+    this.lookY = hp.y + 0.04;
+    this.camDist = 0.8;
+    this.minDist = 0.45;
     this.maxDist = 5.5;
-    this.pitch = 0.04;
+    this.pitch = 0.02;
     this.updateCameraPose();
   }
 

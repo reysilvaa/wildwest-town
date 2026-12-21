@@ -135,9 +135,9 @@ export class NPC implements NPCController {
 
     const finalColor = this.options.outfitColor ?? randConfig.outfitColor;
     const resolvedModelUrl = this.options.modelUrl ?? randConfig.modelUrl;
-    this.portraitUrl = resolvedModelUrl
-      .replace("/characters/", "/portraits/")
-      .replace(/\.glb$/i, ".png");
+    this.portraitUrl = resolvedModelUrl.includes("/characters/")
+      ? resolvedModelUrl.replace("/characters/", "/portraits/").replace(/\.glb(\?.*)?$/i, ".png")
+      : `/models/npc/portraits/npc_00${((this.options.modelIndex ?? 0) % 3) + 1}.png`;
 
     const modelObj = await assembleModularCharacter(
       {

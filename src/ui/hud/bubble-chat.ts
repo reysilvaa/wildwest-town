@@ -52,7 +52,10 @@ export class BubbleChatManager {
   private defaultBgImage: string;
   private defaultUseProcedural: boolean;
   private raycastObjects: THREE.Object3D[];
-  private raycaster = new THREE.Raycaster();
+  private raycaster = Object.assign(new THREE.Raycaster(), { firstHitOnly: true });
+  private occludeHits: THREE.Intersection[] = [];
+  private vpW = window.innerWidth;
+  private vpH = window.innerHeight;
   private occludeCheckTimer = 0;
   private occludedSet = new Set<string>();
 
@@ -72,6 +75,10 @@ export class BubbleChatManager {
     this.raycastObjects = options.raycastObjects ?? [];
 
     this.container = options.container ?? this.ensureContainer();
+    window.addEventListener("resize", () => {
+      this.vpW = window.innerWidth;
+      this.vpH = window.innerHeight;
+    });
   }
 
   private ensureContainer(): HTMLElement {
@@ -199,8 +206,8 @@ export class BubbleChatManager {
     const cam = camera ?? this.camera;
     if (!cam || this.activeBubbles.size === 0) return;
 
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const width = this.vpW;
+    const height = this.vpH;
     cam.getWorldDirection(this.camForward);
 
     // Throttled occlusion check every 0.2s for optimal performance
@@ -241,7 +248,9 @@ export class BubbleChatManager {
       if (runOcclusion) {
         const rayLen = this.rayDir.length();
         this.raycaster.set(cam.position, this.rayDir.normalize());
-        const hits = this.raycaster.intersectObjects(this.raycastObjects, true);
+        this.raycaster.far = rayLen;
+        this.occludeHits.length = 0;
+        const hits = this.raycaster.intersectObjects(this.raycastObjects, true, this.occludeHits);
         if (hits.length > 0 && hits[0]!.distance < rayLen - 0.6) {
           this.occludedSet.add(id);
         } else {

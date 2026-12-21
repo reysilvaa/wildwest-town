@@ -48,6 +48,7 @@
   }
 }
 
+@import "./styles/torn.css";
 @import "./styles/western-ui.css";
 @import "./styles/bubbles.css";
 @import "./styles/inspector.css";

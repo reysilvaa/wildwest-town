@@ -39,13 +39,9 @@
   .onb-card {
     position: fixed;
     width: min(380px, calc(100vw - 24px));
-    padding: 20px 22px 18px;
-    border-radius: 2px;
-    background: #0a0a0a;
-    border: 1.5px solid #c81e1e;
-    box-shadow:
-      0 22px 54px rgba(0, 0, 0, 0.95),
-      0 0 24px rgba(200, 30, 30, 0.25);
+    padding: 30px 32px 28px;
+    background: #040404;
+    clip-path: var(--torn-a);
     color: #f4f4f0;
     font-family: "Chinese Rocks", "Cinzel", serif;
     letter-spacing: 0.04em;

@@ -5,24 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Solowi Redemption</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <!-- Google Fonts: Authentic 19th Century Western Woodtype & Engraved Serif -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Playfair+Display:ital,wght@0,600;0,700;0,900;1,600&family=Rye&family=Special+Elite&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Local RDR font (preloaded) + early data fetch; no render-blocking third-party CSS -->
+    <link rel="preload" href="/fonts/chinese-rocks.ttf" as="font" type="font/ttf" crossorigin />
+    <link rel="preload" href="/models/manifest.json" as="fetch" crossorigin />
+    <link rel="preload" href="/models/town_layout.json" as="fetch" crossorigin />
     <link rel="stylesheet" href="/src/index.css" />
   </head>
   <body class="relative w-full h-full select-none">
     <!-- RDR Cinematic Letterbox Loading Screen (live 3D town peeks through the center slit) -->
     <div
       id="loading"
-      class="fixed inset-0 z-[12000] flex flex-col justify-between pointer-events-none transition-opacity duration-700 backdrop-grayscale backdrop-blur-md"
+      class="group fixed inset-0 z-[12000] flex flex-col justify-between pointer-events-none transition-[backdrop-filter] duration-[1100ms] ease-in-out backdrop-grayscale backdrop-blur-md [&.is-open]:backdrop-grayscale-0 [&.is-open]:backdrop-blur-none"
     >
       <!-- Top Black Bar + Iconic Crimson RDR Title -->
       <div
-        class="w-full h-[38vh] bg-[#040404] flex flex-col items-center justify-center px-6 pb-4"
+        class="w-full h-[38vh] bg-[#040404] flex flex-col items-center justify-center px-6 pb-4 transition-transform duration-[1100ms] ease-in-out group-[.is-open]:-translate-y-full"
         style="clip-path: polygon(0 0, 100% 0, 100% 94%, 88% 97%, 72% 93%, 55% 98%, 38% 94%, 20% 97%, 0 93%)"
       >
         <div class="font-rdr text-[#b80c09] text-center uppercase leading-[0.88] tracking-[0.04em] drop-shadow-[0_4px_18px_rgba(184,12,9,0.35)]">
@@ -36,7 +33,7 @@
 
       <!-- Bottom Black Bar + Slim Crimson Progress & Status -->
       <div
-        class="w-full h-[24vh] bg-[#040404] flex flex-col items-center justify-center gap-3 px-6 pt-4"
+        class="w-full h-[24vh] bg-[#040404] flex flex-col items-center justify-center gap-3 px-6 pt-4 transition-transform duration-[1100ms] ease-in-out group-[.is-open]:translate-y-full"
         style="clip-path: polygon(0 8%, 18% 3%, 36% 7%, 58% 2%, 78% 7%, 92% 3%, 100% 6%, 100% 100%, 0 100%)"
       >
         <div id="status-text" class="font-rdr text-lg md:text-xl uppercase tracking-[0.16em] text-[#f4f4f0]">

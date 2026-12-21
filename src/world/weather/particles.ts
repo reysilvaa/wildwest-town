@@ -102,7 +102,7 @@ class ParticleEffectsSystem extends BaseWorldSystem implements ParticleEffects {
   private readonly bloodPools: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; age: number; maxScale: number }> = [];
   private readonly bloodGeo: THREE.PlaneGeometry;
   private readonly hoofSprites: HoofSprite[] = [];
-  private readonly footprints: Array<{ mesh: THREE.Mesh; mat: THREE.MeshStandardMaterial; age: number; baseOpacity: number }> = [];
+  private readonly footprints: Array<{ mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; age: number; baseOpacity: number }> = [];
   private footprintCursor = 0;
   private hoofCursor = 0;
   private dustCooldown = 0;
@@ -222,13 +222,13 @@ class ParticleEffectsSystem extends BaseWorldSystem implements ParticleEffects {
     fpGeo.rotateX(-Math.PI / 2);
     const fpTex = getFootprintTexture();
     for (let i = 0; i < 40; i++) {
-      const mat = new THREE.MeshStandardMaterial({
+      const mat = new THREE.MeshBasicMaterial({
         map: fpTex, transparent: true, opacity: 0, depthWrite: false,
         polygonOffset: true, polygonOffsetFactor: -4,
       });
       const mesh = new THREE.Mesh(fpGeo, mat);
       mesh.visible = false;
-      mesh.receiveShadow = true;
+      mesh.receiveShadow = false;
       mesh.renderOrder = 2;
       scene.add(mesh);
       this.footprints.push({ mesh, mat, age: 99, baseOpacity: 0.55 });
@@ -275,7 +275,6 @@ class ParticleEffectsSystem extends BaseWorldSystem implements ParticleEffects {
     fp.mesh.position.set(fx, fy, fz);
     fp.mesh.rotation.y = rotY + Math.PI;
     fp.mat.color.setHex(isMud ? 0x1c1008 : 0x5a3c20);
-    fp.mat.roughness = isMud ? 0.2 : 0.92;
     fp.baseOpacity = isMud ? 0.85 : 0.58;
     fp.mat.opacity = fp.baseOpacity;
     fp.age = 0;
