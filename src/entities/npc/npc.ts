@@ -24,10 +24,10 @@ const NPC_SPAWNS: ReadonlyArray<{ pos: [number, number, number]; zone: NPCZone }
 ];
 
 const NPC_NAMES = [
-  "Budi", "Slamet", "Dukuh", "Agung", "Joko", "Haryo", "Bambang", "Darmo",
-  "Hendro", "Agus", "Cahyo", "Jarwo", "Wahyu", "Mulyo", "Prawiro", "Seno",
-  "Karto", "Jatmiko", "Mbah", "Romo", "Tulus", "Eko", "Suryo", "Bejo",
-  "Hartono", "Wawan", "Candra", "Jumadi", "Giman", "Tri", "Bagus", "Kliwon",
+  "Bowo", "Joko", "Eko", "Hendro", "Sulistyono", "Seto", "Bima", "Yudha",
+  "Arjuna", "Gatot", "Wibowo", "Handoko", "Prasetyo", "Kusumo", "Wicaksono", "Sudirman",
+  "Kartono", "Pamungkas", "Saputro", "Nugroho", "Santoso", "Utomo", "Susilo", "Wardoyo",
+  "Pratama", "Haryanto", "Suwarno", "Supriyadi", "Marjuki", "Subagyo", "Darsono", "Kasno",
 ];
 
 /**
