@@ -24,10 +24,10 @@ const NPC_SPAWNS: ReadonlyArray<{ pos: [number, number, number]; zone: NPCZone }
 ];
 
 const NPC_NAMES = [
-  "Arthur", "Wyatt", "Doc", "Sadie", "Jack", "Hosea", "Bill", "Dutch",
-  "Abigail", "John", "Charles", "Javier", "Lenny", "Micah", "Pearson", "Sean",
-  "Kieran", "Josiah", "Uncle", "Reverend", "Caleb", "Eli", "Silas", "Boone",
-  "Harlan", "Wade", "Cole", "Jesse", "Gideon", "Travis", "Beau", "Clint",
+  "Budi", "Slamet", "Dukuh", "Agung", "Joko", "Haryo", "Bambang", "Darmo",
+  "Hendro", "Agus", "Cahyo", "Jarwo", "Wahyu", "Mulyo", "Prawiro", "Seno",
+  "Karto", "Jatmiko", "Mbah", "Romo", "Tulus", "Eko", "Suryo", "Bejo",
+  "Hartono", "Wawan", "Candra", "Jumadi", "Giman", "Tri", "Bagus", "Kliwon",
 ];
 
 /**
