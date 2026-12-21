@@ -1,6 +1,6 @@
 import { Howl } from "howler";
-
-type TimeOfDay = "day" | "sunset" | "night";
+import { AUDIO_DEFAULTS, AUDIO_URLS, SALOON_PLAYLIST } from "@/core/constants/audio.js";
+import type { TimeOfDay } from "@/core/types/world.js";
 
 export interface AudioOptions {
   dayBgmUrl?: string;
@@ -45,43 +45,28 @@ export interface AudioSystem {
   isMuted: () => boolean;
 }
 
-const FADE_MS = 900;
-
-const SALOON_PLAYLIST: readonly string[] = [
-  "/bgm/playlist/01-Oh_Susanna.ogg",
-  "/bgm/playlist/02-Camptown_Races.ogg",
-  "/bgm/playlist/03-The_Wearing_of_the_Green.ogg",
-  "/bgm/playlist/04-Columbia_the_Gem_of_the_Ocean.ogg",
-  "/bgm/playlist/05-Dixie.ogg",
-  "/bgm/playlist/06-The_Bonnie_Blue_Flag.ogg",
-  "/bgm/playlist/07-Arkansas_Traveler.ogg",
-  "/bgm/playlist/08-The_Battle_Cry_of_Freedom.ogg",
-  "/bgm/playlist/09-Camptown_Races_for_Piano.ogg",
-  "/bgm/playlist/10-Grandfather_s_Clock.ogg",
-  "/bgm/playlist/11-Ring_Da_Banjo.ogg",
-  "/bgm/playlist/12-Cowboy_Song_Medley.ogg",
-];
+const FADE_MS = AUDIO_DEFAULTS.fadeMs;
 
 export function initAudio(options: AudioOptions = {}): AudioSystem {
   const {
-    dayBgmUrl = "/bgm/day.ogg",
-    sunsetBgmUrl = "/bgm/sunset.ogg",
-    nightBgmUrl = "/bgm/night.ogg",
-    rainAudioUrl = "/bgm/weather/rain.ogg",
-    thunderAudioUrl = "/bgm/weather/thunder.ogg",
-    hoovesAudioUrl = "/bgm/sfx/horse-hooves.ogg",
-    bellAudioUrl = "/bgm/sfx/church-bell.ogg",
-    eagleAudioUrl = "/bgm/sfx/eagle-cry.ogg",
-    snortAudioUrl = "/bgm/sfx/horse-snort.ogg",
-    saloonAudioUrl = "/bgm/sfx/saloon-piano.ogg",
-    crowdAudioUrl = "/bgm/sfx/crowd-chatter.ogg",
-    banjoAudioUrl = "/bgm/sfx/banjo-ambient.ogg",
-    footstepsSandUrl = "/bgm/sfx/footsteps-sand.ogg",
-    footstepsMudUrl = "/bgm/sfx/footsteps-mud.ogg",
-    windmillAudioUrl = "/bgm/sfx/windmill-creak.ogg",
-    volume = 0.22,
-    rainVolume = 0.55,
-    thunderVolume = 0.75,
+    dayBgmUrl = AUDIO_URLS.dayBgm,
+    sunsetBgmUrl = AUDIO_URLS.sunsetBgm,
+    nightBgmUrl = AUDIO_URLS.nightBgm,
+    rainAudioUrl = AUDIO_URLS.rain,
+    thunderAudioUrl = AUDIO_URLS.thunder,
+    hoovesAudioUrl = AUDIO_URLS.hooves,
+    bellAudioUrl = AUDIO_URLS.bell,
+    eagleAudioUrl = AUDIO_URLS.eagle,
+    snortAudioUrl = AUDIO_URLS.snort,
+    saloonAudioUrl = AUDIO_URLS.saloon,
+    crowdAudioUrl = AUDIO_URLS.crowd,
+    banjoAudioUrl = AUDIO_URLS.banjo,
+    footstepsSandUrl = AUDIO_URLS.footstepsSand,
+    footstepsMudUrl = AUDIO_URLS.footstepsMud,
+    windmillAudioUrl = AUDIO_URLS.windmill,
+    volume = AUDIO_DEFAULTS.volume,
+    rainVolume = AUDIO_DEFAULTS.rainVolume,
+    thunderVolume = AUDIO_DEFAULTS.thunderVolume,
     initialTime = "day",
   } = options;
 

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { initSunMoon, type SunMoonSystem, type TimeOfDay, type WeatherCondition } from "@/world/weather/sun-moon.js";
 import { initRain, type RainSystem } from "@/world/weather/rain.js";
 import { BaseWorldSystem } from "@/core/engine/system.js";
+import { gameStore } from "@/core/state/store.js";
 
 export interface WeatherOptions {
   initialTime?: TimeOfDay;
@@ -91,6 +92,11 @@ class WeatherController extends BaseWorldSystem implements WeatherSystem {
 
     this.sunMoon = initSunMoon(scene, options.camera, options.buildingBoxes);
     this.rain = initRain(scene, options.onThunder);
+    this.syncWeatherStore();
+  }
+
+  private syncWeatherStore(): void {
+    gameStore.getState().setWeatherState(this.timeOfDay, this.condition, this.autoCycle);
     this.options.onStateChange?.(this.timeOfDay, this.condition, this.autoCycle);
   }
 
@@ -123,14 +129,14 @@ class WeatherController extends BaseWorldSystem implements WeatherSystem {
   public setTimeOfDay(time: TimeOfDay): void {
     this.timeOfDay = time;
     this.options.onTimeChange?.(this.timeOfDay);
-    this.options.onStateChange?.(this.timeOfDay, this.condition, this.autoCycle);
+    this.syncWeatherStore();
   }
 
   public setCondition(c: WeatherCondition): void {
     this.condition = c;
     this.rainTimer = nextRainDelay(this.condition);
     this.options.onConditionChange?.(this.condition);
-    this.options.onStateChange?.(this.timeOfDay, this.condition, this.autoCycle);
+    this.syncWeatherStore();
   }
 
   public toggleTimeOfDay(): void {
@@ -146,7 +152,7 @@ class WeatherController extends BaseWorldSystem implements WeatherSystem {
 
   public toggleAutoCycle(): void {
     this.autoCycle = !this.autoCycle;
-    this.options.onStateChange?.(this.timeOfDay, this.condition, this.autoCycle);
+    this.syncWeatherStore();
   }
 
   public getState(): { timeOfDay: TimeOfDay; condition: WeatherCondition; autoCycle: boolean } {
@@ -177,7 +183,7 @@ class WeatherController extends BaseWorldSystem implements WeatherSystem {
       const newTime: TimeOfDay = sunElev >= 0.22 ? "day" : sunElev >= -0.08 ? "sunset" : "night";
       if (newTime !== this.timeOfDay) {
         this.timeOfDay = newTime;
-        this.options.onStateChange?.(this.timeOfDay, this.condition, this.autoCycle);
+        this.syncWeatherStore();
         this.options.onTimeChange?.(this.timeOfDay);
       }
     }

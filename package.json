@@ -24,7 +24,8 @@
     "postprocessing": "^6.39.6",
     "three": "^0.187.0",
     "three-mesh-bvh": "^0.10.1",
-    "three.quarks": "^0.18.0"
+    "three.quarks": "^0.18.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",

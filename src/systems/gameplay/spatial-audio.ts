@@ -2,7 +2,7 @@ import type * as THREE from "three";
 import type { AudioSystem } from "@/core/audio/audio.js";
 import type { InteractiveBuilding } from "@/world/town/town.js";
 import type { NPCController } from "@/entities/npc/controller.js";
-import { SPATIAL_AUDIO_CONFIG } from "@/core/constants/game.js";
+import { SPATIAL_AUDIO_CONFIG } from "@/core/constants/audio.js";
 
 class SpatialAudioSystem {
   constructor(private readonly windmills: readonly [number, number][] = SPATIAL_AUDIO_CONFIG.WINDMILLS) {}

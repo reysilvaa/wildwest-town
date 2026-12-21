@@ -19,6 +19,7 @@ core (0) → world (1) → entities (2) → systems (3) → ui (4) → app (5) �
 src/
 ├── core/                  # Zero dependency on world/, entities/, systems/, ui/
 │   ├── engine/            # scene.ts, loop.ts, system.ts, quality.ts, platform.ts, events.ts, fsm.ts, commands.ts
+│   ├── state/             # store.ts (zustand/vanilla discrete game/world/UI state + persist)
 │   ├── physics/           # collision.ts, crowd.ts, ragdoll.ts, bootstrap.ts
 │   ├── assets/            # loader.ts, routes.ts, asset-cache.ts, load-queue.ts, model-utils.ts, rig.ts
 │   ├── audio/             # audio.ts

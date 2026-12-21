@@ -1,4 +1,5 @@
 import { CrowdWorld } from "@/core/physics/crowd.js";
+import { gameStore } from "@/core/state/store.js";
 import { updateNPCLanterns } from "@/entities/npc/lantern.js";
 import { updateSpatialAudio } from "@/systems/gameplay/spatial-audio.js";
 import type { SceneContext, WorldContext } from "@/app/setup-world.js";
@@ -15,7 +16,7 @@ export function createFrameUpdater(engine: SceneContext, w: WorldContext, ui: UI
   return function updateFrame(dt: number): void {
     const { scene, camera, controls } = engine;
     const wState = w.weather.getState();
-    const paused = ui.pauseCtrl.isPaused();
+    const paused = gameStore.getState().paused;
     const mountedHorse = w.horses.getPlayerHorsePose();
 
     if (!paused && ui.npcControl.update(dt)) {

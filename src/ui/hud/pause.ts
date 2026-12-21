@@ -1,11 +1,10 @@
+import { gameStore } from "@/core/state/store.js";
+
 export interface PauseController {
-  isPaused: () => boolean;
   toggle: () => void;
-  setPaused: (value: boolean) => void;
 }
 
 export function initPauseControl(): PauseController {
-  let paused = false;
   const btn = document.createElement("button");
   btn.type = "button";
   btn.style.cssText =
@@ -14,23 +13,19 @@ export function initPauseControl(): PauseController {
     "color:#fff8ec;font:600 12px/1 system-ui,sans-serif;letter-spacing:.04em;cursor:pointer;" +
     "backdrop-filter:blur(6px);transition:background .15s,border-color .15s";
 
-  const sync = () => {
+  const sync = (paused: boolean) => {
     btn.textContent = paused ? "▶ PAUSED (P)" : "⏸ Pause (P)";
     btn.style.background = paused ? "rgba(139,37,0,0.92)" : "rgba(28,18,12,0.78)";
     btn.style.borderColor = paused ? "rgba(255,220,170,0.8)" : "rgba(255,248,236,0.35)";
   };
 
-  const setPaused = (value: boolean) => {
-    paused = value;
-    sync();
-  };
+  const toggle = () => gameStore.getState().togglePaused();
 
-  const toggle = () => setPaused(!paused);
-
-  sync();
+  sync(gameStore.getState().paused);
+  gameStore.subscribe((s) => s.paused, sync);
   btn.addEventListener("click", toggle);
   document.body.appendChild(btn);
   (window as unknown as { togglePause: () => void }).togglePause = toggle;
 
-  return { isPaused: () => paused, toggle, setPaused };
+  return { toggle };
 }

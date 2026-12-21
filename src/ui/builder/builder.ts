@@ -30,16 +30,17 @@ import { renderIcon } from "@/ui/shared/dom.js";
 import { requestAssetThumbnail } from "@/ui/builder/thumbnail.js";
 import { exportTownLayout } from "@/ui/builder/builder-export.js";
 import {
+  BUILDER_PROP_HEIGHTS as PROP_HEIGHTS,
   CATEGORY_LABELS,
   loadBuilderCatalog,
   pickTileIcon,
   type BuilderCategory,
   type BuilderEntry,
 } from "@/ui/builder/builder-catalog.js";
-import { BUILD_MODE_CONFIG, WORLD_BOUNDS } from "@/core/constants/game.js";
+import { STORAGE_KEYS, WORLD_BOUNDS } from "@/core/constants/game.js";
 import { KEYBINDS } from "@/core/constants/keybinds.js";
 
-const { STORAGE_KEY, PROP_HEIGHTS } = BUILD_MODE_CONFIG;
+const STORAGE_KEY = STORAGE_KEYS.placedProps;
 
 export interface BuildModeOptions {
   controls?: TownCameraControls;

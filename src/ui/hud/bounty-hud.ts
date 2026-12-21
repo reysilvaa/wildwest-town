@@ -1,9 +1,9 @@
-import type { BountyState } from "@/systems/gameplay/bounty.js";
+import { gameStore } from "@/core/state/store.js";
 
 /**
  * Compact Wild West Bounty & Reputation HUD pill + transient toast notification.
  */
-export function initBountyHUD() {
+export function initBountyHUD(): void {
   const pill = document.createElement("div");
   pill.className =
     "fixed top-3 right-3 z-[10500] flex items-center gap-2 px-3 py-1 rounded-full bg-[#1c1410]/85 border border-[#c89347]/55 text-[#f2e5cc] text-[11px] font-bold tracking-wide shadow-lg backdrop-blur-sm pointer-events-none select-none";
@@ -19,18 +19,27 @@ export function initBountyHUD() {
   const bountyEl = pill.querySelector<HTMLSpanElement>("[data-bounty]");
   let hideTimer = 0;
 
-  return {
-    update(state: BountyState, message?: string): void {
-      if (rankEl) rankEl.textContent = state.rank.toUpperCase();
-      if (bountyEl) bountyEl.textContent = `$${state.bounty}`;
-      if (message) {
-        toast.textContent = message;
+  const syncPill = (rank: string, bounty: number) => {
+    if (rankEl) rankEl.textContent = rank.toUpperCase();
+    if (bountyEl) bountyEl.textContent = `$${bounty}`;
+  };
+
+  const init = gameStore.getState();
+  syncPill(init.rank, init.bounty);
+
+  gameStore.subscribe(
+    (s) => s.bountyToastSeq,
+    () => {
+      const { rank, bounty, bountyToast } = gameStore.getState();
+      syncPill(rank, bounty);
+      if (bountyToast) {
+        toast.textContent = bountyToast;
         toast.style.opacity = "1";
         window.clearTimeout(hideTimer);
         hideTimer = window.setTimeout(() => {
           toast.style.opacity = "0";
         }, 2600);
       }
-    },
-  };
+    }
+  );
 }

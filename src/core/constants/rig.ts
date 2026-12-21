@@ -35,6 +35,19 @@ export const HORSE_BONES = {
   tail1: "Tail1_21",
 } as const;
 
+export const HORSE_OVERLAY_BONES = [
+  "Neck_5",
+  "Poll_4",
+  "Head_3",
+  "Ear_L_0",
+  "Ear_R_1",
+  "spine_5",
+  "spine_6",
+  "head",
+  "ear_1_l",
+  "ear_1_r",
+] as const;
+
 export const ENTITY_DIMENSIONS = {
   horseTargetHeight: 1.62,
   riderScale: 0.83,

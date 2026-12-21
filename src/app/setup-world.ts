@@ -14,7 +14,6 @@ import { initTumbleweeds } from "@/entities/wildlife/tumbleweed.js";
 import { initHawks } from "@/entities/wildlife/hawk.js";
 import { initHorses } from "@/entities/horse/horse.js";
 import { initStagecoach } from "@/entities/vehicles/stagecoach.js";
-import type { TimeOfDay, WeatherCondition } from "@/core/types/world.js";
 import { initTrain } from "@/entities/vehicles/train.js";
 
 export type SceneContext = ReturnType<typeof initScene>;
@@ -23,7 +22,6 @@ export function setupWorld(
   engine: SceneContext,
   hooks: {
     onTownReady: () => void;
-    onWeatherStateChange: (time: TimeOfDay, cond: WeatherCondition, auto: boolean) => void;
   }
 ) {
   const { scene, camera, renderer, controls, sunLight, hemiLight } = engine;
@@ -65,7 +63,6 @@ export function setupWorld(
     buildingBoxes,
     onTimeChange: (time) => audio.setTimeOfDay(time),
     onConditionChange: (c) => audio.setRain(c === "rain"),
-    onStateChange: hooks.onWeatherStateChange,
     onThunder: () => audio.playThunder(),
     onIndoorLightChange: (v) => world.setIndoorLighting(v),
   });

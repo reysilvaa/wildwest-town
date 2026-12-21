@@ -1,7 +1,13 @@
 import { isTypingTarget } from "@/systems/control/keyboard.js";
 import { KEYBINDS } from "@/core/constants/keybinds.js";
 import { BaseUIOverlay } from "@/ui/shared/overlay.js";
-import { PHOTO_FILTERS as FILTERS } from "@/core/constants/game.js";
+
+const FILTERS = [
+  { id: "none", label: "Natural", css: "none" },
+  { id: "sepia", label: "1885 Sepia", css: "sepia(0.82) contrast(1.12) brightness(0.96)" },
+  { id: "warm", label: "Golden West", css: "sepia(0.32) saturate(1.35) contrast(1.08)" },
+  { id: "noir", label: "Frontier Noir", css: "grayscale(1) contrast(1.28) brightness(0.95)" },
+] as const;
 
 export class PhotoMode extends BaseUIOverlay {
   private filterIdx = 1;

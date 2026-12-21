@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { worldEvents } from "@/core/engine/events.js";
 import { registerCommands } from "@/core/engine/commands.js";
+import { gameStore } from "@/core/state/store.js";
 import { isTypingTarget } from "@/systems/control/keyboard.js";
 import { KEYBINDS } from "@/core/constants/keybinds.js";
 import { initNPCControl } from "@/systems/control/npc.js";
@@ -34,14 +35,18 @@ export function setupUI(engine: SceneContext, w: WorldContext) {
     onToggleMute: () => w.audio.toggleMute(),
     isMuted: () => w.audio.isMuted(),
   });
-  const initW = w.weather.getState();
-  settingsMenu.update(initW.timeOfDay, initW.condition, initW.autoCycle);
+  const syncWeatherUI = () => {
+    const { timeOfDay, condition, autoCycle } = gameStore.getState();
+    settingsMenu.update(timeOfDay, condition, autoCycle);
+  };
+  syncWeatherUI();
+  gameStore.subscribe((s) => `${s.timeOfDay}|${s.condition}|${s.autoCycle}`, syncWeatherUI);
 
   initAudioUI({ onToggleMute: () => w.audio.toggleMute(), isMuted: () => w.audio.isMuted() });
   initMobileExperience();
 
-  const bountyHud = initBountyHUD();
-  const bounty = createBountySystem((st, msg) => bountyHud.update(st, msg));
+  initBountyHUD();
+  const bounty = createBountySystem();
   worldEvents.on("shot:fired", ({ pos }) => { if (pos) bounty.recordShotHit(); });
   worldEvents.on("vehicle:arrived", ({ vehicle }) => bounty.recordArrival(vehicle));
 

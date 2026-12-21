@@ -9,7 +9,6 @@ let ui: UIContext | null = null;
 
 const world = setupWorld(engine, {
   onTownReady: () => ui?.onboarding.start(true),
-  onWeatherStateChange: (t, c, a) => ui?.settingsMenu.update(t, c, a),
 });
 
 ui = setupUI(engine, world);

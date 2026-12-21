@@ -1,19 +1,9 @@
 import * as THREE from "three";
 import { aimBoneLocal } from "@/core/assets/rig.js";
 import { smoothstep } from "@/core/math/math.js";
+import { HORSE_OVERLAY_BONES } from "@/core/constants/rig.js";
 
-export const OVERLAY_BONE_NAMES = [
-  "Neck_5",
-  "Poll_4",
-  "Head_3",
-  "Ear_L_0",
-  "Ear_R_1",
-  "spine_5",
-  "spine_6",
-  "head",
-  "ear_1_l",
-  "ear_1_r",
-] as const;
+export const OVERLAY_BONE_NAMES = HORSE_OVERLAY_BONES;
 
 export interface HorseBones {
   spine?: THREE.Object3D;

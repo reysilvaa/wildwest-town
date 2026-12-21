@@ -13,6 +13,7 @@ import { QUALITY } from "@/core/engine/quality.js";
 import { bindReins, createReinStrip, updateReinStrip, type ReinStrip } from "@/entities/horse/reins.js";
 import { type HorseCollider } from "@/entities/horse/collision.js";
 import { DATA_URLS } from "@/core/constants/game.js";
+import { RIDER_NAMES } from "@/core/constants/npc.js";
 import { ENTITY_DIMENSIONS, HORSE_BONES, NPC_BONES } from "@/core/constants/rig.js";
 import { normalizeModelScale } from "@/core/assets/model-utils.js";
 import { wrapAngle, smoothstep } from "@/core/math/math.js";
@@ -86,8 +87,6 @@ export interface HorseSystem {
   getPlayerHorsePose: () => { position: THREE.Vector3; rotationY: number; speed: number } | null;
   damageAt: (point: THREE.Vector3, impulseDir?: THREE.Vector3) => boolean;
 }
-
-const RIDER_NAMES = ["Marshal Vance", "Ranger Cole", "Scout Boone", "Sheriff Garrett", "Deputy Harlan"];
 
 export interface HorseSystemOptions {
   onHoofDust?: (x: number, y: number, z: number, intensity: number) => void;

@@ -7,6 +7,16 @@ import {
   type IconNode,
 } from "lucide";
 import { getModelsManifest } from "@/core/assets/loader.js";
+import type { PropKey } from "@/core/types/game.js";
+
+export const BUILDER_PROP_HEIGHTS = {
+  barrel: 0.9,
+  crates: 1.0,
+  bench: 0.85,
+  cart: 1.8,
+  fence: 1.1,
+  hitching_post: 1.2,
+} as const satisfies Record<PropKey, number>;
 
 export type BuilderCategory = "all" | "buildings" | "kit" | "railway" | "props";
 

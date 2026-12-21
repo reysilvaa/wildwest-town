@@ -1,5 +1,3 @@
-import type { PropKey } from "@/core/types/game.js";
-
 export const WORLD_BOUNDS = {
   MIN: -58,
   MAX: 58,
@@ -32,6 +30,7 @@ export const STORAGE_KEYS = {
   placedProps: "rey_ww_placed_props_v2",
   tourDone: "rey_ww_tour_done",
   assetBuild: "rey_asset_cache_build",
+  gameStore: "rey_ww_state_v1",
 } as const;
 
 export const RDR_LOCOMOTION_CONFIG = {
@@ -54,34 +53,4 @@ export const COMBAT_CONFIG = {
   CONE_DOT: 0.72,
   KNOCKDOWN_DURATION: 6.5,
   BLOOD_OFFSET: 0.9,
-} as const;
-
-export const BUILD_MODE_CONFIG = {
-  STORAGE_KEY: "wildwest_placed_props_v1",
-  PROP_KEYS: ["barrel", "crates", "bench", "cart", "fence", "hitching_post"] as const satisfies readonly PropKey[],
-  PROP_HEIGHTS: {
-    barrel: 0.9,
-    crates: 1.0,
-    bench: 0.85,
-    cart: 1.8,
-    fence: 1.1,
-    hitching_post: 1.2,
-  } as const satisfies Record<PropKey, number>,
-} as const;
-
-export const PHOTO_FILTERS = [
-  { id: "none", label: "Natural", css: "none" },
-  { id: "sepia", label: "1885 Sepia", css: "sepia(0.82) contrast(1.12) brightness(0.96)" },
-  { id: "warm", label: "Golden West", css: "sepia(0.32) saturate(1.35) contrast(1.08)" },
-  { id: "noir", label: "Frontier Noir", css: "grayscale(1) contrast(1.28) brightness(0.95)" },
-] as const;
-
-export const SPATIAL_AUDIO_CONFIG = {
-  WINDMILLS: [
-    [3.5, -23.0],
-    [40.5, 34.0],
-    [-27.5, 54.0],
-  ] as readonly [number, number][],
-  CROWD_RADIUS_SQ: 784,
-  FOOTSTEP_RADIUS_SQ: 484,
 } as const;
