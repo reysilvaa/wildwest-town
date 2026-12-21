@@ -63,7 +63,7 @@ export function initClouds(scene: THREE.Scene, options: CloudOptions = {}): Clou
   const rainNightColor = new THREE.Color(0x05070c);
   const targetColor = new THREE.Color(0xf6ebd9);
 
-  let cloudMaterials: THREE.MeshStandardMaterial[] = [];
+  let cloudMaterials: THREE.MeshLambertMaterial[] = [];
 
   const sharedShadowGeo = new THREE.PlaneGeometry(26, 26);
   sharedShadowGeo.rotateX(-Math.PI / 2);
@@ -84,13 +84,10 @@ export function initClouds(scene: THREE.Scene, options: CloudOptions = {}): Clou
         const mesh = child as THREE.Mesh;
         mesh.geometry.computeVertexNormals();
 
-        const newMat = new THREE.MeshStandardMaterial({
+        const newMat = new THREE.MeshLambertMaterial({
           color: dayColor.clone(),
           emissive: dayColor.clone(),
-          emissiveIntensity: 0.14,
-          roughness: 1.0,
-          metalness: 0.0,
-          flatShading: false,
+          emissiveIntensity: 0.16,
           transparent: true,
           opacity: 0.9,
           fog: true,

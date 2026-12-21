@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { worldEvents } from "@/core/engine/events.js";
 import { registerCommands } from "@/core/engine/commands.js";
+import { getQualityPreset } from "@/core/engine/quality.js";
 import { gameStore } from "@/core/state/store.js";
 import { isTypingTarget } from "@/systems/control/keyboard.js";
 import { KEYBINDS } from "@/core/constants/keybinds.js";
@@ -41,6 +42,16 @@ export function setupUI(engine: SceneContext, w: WorldContext) {
   };
   syncWeatherUI();
   gameStore.subscribe((s) => `${s.timeOfDay}|${s.condition}|${s.autoCycle}`, syncWeatherUI);
+
+  const applyGraphicsQuality = (q = gameStore.getState().quality) => {
+    const preset = getQualityPreset(q);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, preset.pixelRatioCap));
+    renderer.shadowMap.enabled = preset.tier !== "low";
+    renderer.shadowMap.needsUpdate = true;
+    engine.setPostProcessing(preset.tier === "high");
+  };
+  applyGraphicsQuality();
+  gameStore.subscribe((s) => s.quality, applyGraphicsQuality);
 
   initAudioUI({ onToggleMute: () => w.audio.toggleMute(), isMuted: () => w.audio.isMuted() });
   initMobileExperience();

@@ -78,9 +78,12 @@ export class CollisionWorld {
     return bestY;
   }
 
-  private readonly wallRaycaster = new THREE.Raycaster();
+  private readonly wallRaycaster = Object.assign(new THREE.Raycaster(), { firstHitOnly: true });
   private readonly wallOrigin = new THREE.Vector3();
   private readonly wallDir = new THREE.Vector3();
+  private readonly wallHits: THREE.Intersection[] = [];
+  private readonly wallOffsets = [0.55, 1.05] as const;
+  private readonly slideOut = { x: 0, z: 0 };
 
   /** BVH-accelerated horizontal wall/prop check at knee & chest height (ignores shafts/wires/helpers). */
   public isWallBlocked(x: number, y: number, z: number, dx: number, dz: number, radius: number): boolean {
@@ -89,10 +92,11 @@ export class CollisionWorld {
     if (len < 1e-5) return false;
     this.wallDir.set(dx / len, 0, dz / len);
     this.wallRaycaster.far = len + radius;
-    for (const hOff of [0.55, 1.05]) {
-      this.wallOrigin.set(x, y + hOff, z);
+    for (let o = 0; o < this.wallOffsets.length; o++) {
+      this.wallOrigin.set(x, y + this.wallOffsets[o]!, z);
       this.wallRaycaster.set(this.wallOrigin, this.wallDir);
-      const hits = this.wallRaycaster.intersectObjects(this.surfaceMeshes, true);
+      this.wallHits.length = 0;
+      const hits = this.wallRaycaster.intersectObjects(this.surfaceMeshes, true, this.wallHits);
       for (let i = 0; i < hits.length; i++) {
         const h = hits[i]!;
         if (isIgnoredCollisionMesh(h.object)) continue;
@@ -117,7 +121,9 @@ export class CollisionWorld {
     const candZ = THREE.MathUtils.clamp(z + dz, WORLD_BOUNDS.MIN, WORLD_BOUNDS.MAX);
     const nx = !this.isWallBlocked(x, y, z, dx, 0, radius) && !isEntityBlocked?.(candX, z) ? candX : x;
     const nz = !this.isWallBlocked(nx, y, z, 0, dz, radius) && !isEntityBlocked?.(nx, candZ) ? candZ : z;
-    return { x: nx, z: nz };
+    this.slideOut.x = nx;
+    this.slideOut.z = nz;
+    return this.slideOut;
   }
 
   public addBox(box: THREE.Box3): void {

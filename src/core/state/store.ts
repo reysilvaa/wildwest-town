@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import { persist, subscribeWithSelector } from "zustand/middleware";
 import { STORAGE_KEYS } from "@/core/constants/game.js";
+import type { QualitySetting } from "@/core/engine/quality.js";
 import type { TimeOfDay, WeatherCondition } from "@/core/types/world.js";
 
 function computeRank(rep: number): string {
@@ -21,11 +22,13 @@ export interface GameState {
   rank: string;
   bountyToast: string | null;
   bountyToastSeq: number;
+  quality: QualitySetting;
 
   setPaused: (paused: boolean) => void;
   togglePaused: () => void;
   setWeatherState: (timeOfDay: TimeOfDay, condition: WeatherCondition, autoCycle: boolean) => void;
   addBounty: (deltaBounty: number, deltaRep: number, toast: string) => void;
+  cycleQuality: () => void;
 }
 
 /**
@@ -45,6 +48,7 @@ export const gameStore = createStore<GameState>()(
         rank: "Drifter",
         bountyToast: null,
         bountyToastSeq: 0,
+        quality: "auto",
 
         setPaused: (paused) => set({ paused }),
         togglePaused: () => set((s) => ({ paused: !s.paused })),
@@ -61,6 +65,12 @@ export const gameStore = createStore<GameState>()(
               bountyToastSeq: s.bountyToastSeq + 1,
             };
           }),
+        cycleQuality: () =>
+          set((s) => {
+            const order: QualitySetting[] = ["auto", "low", "medium", "high"];
+            const next = order[(order.indexOf(s.quality) + 1) % order.length] ?? "auto";
+            return { quality: next };
+          }),
       }),
       {
         name: STORAGE_KEYS.gameStore,
@@ -68,6 +78,7 @@ export const gameStore = createStore<GameState>()(
           bounty: s.bounty,
           reputation: s.reputation,
           rank: s.rank,
+          quality: s.quality,
         }),
       }
     )

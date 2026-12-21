@@ -32,12 +32,14 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id: string) {
-          if (id.includes("node_modules/three/addons")) {
-            return "three-addons";
-          }
-          if (id.includes("node_modules/three")) {
-            return "three-core";
-          }
+          if (id.includes("node_modules/@dimforge/rapier3d")) return "rapier";
+          if (id.includes("node_modules/@recast-navigation")) return "recast";
+          if (id.includes("node_modules/postprocessing")) return "postprocessing";
+          if (id.includes("node_modules/three.quarks")) return "quarks";
+          if (id.includes("node_modules/howler")) return "howler";
+          if (id.includes("node_modules/lucide")) return "lucide";
+          if (id.includes("node_modules/three/addons")) return "three-addons";
+          if (id.includes("node_modules/three")) return "three-core";
         },
       },
     },

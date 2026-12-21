@@ -2,6 +2,8 @@ import { createElement, Lock, type IconNode } from "lucide";
 import type { TimeOfDay, WeatherCondition } from "@/world/weather/sun-moon.js";
 import { isTypingTarget } from "@/systems/control/keyboard.js";
 import { getCommands } from "@/core/engine/commands.js";
+import { getQualityPreset } from "@/core/engine/quality.js";
+import { gameStore } from "@/core/state/store.js";
 
 function renderLucideIcon(icon: IconNode, size = 12, cls = ""): string {
   const el = createElement(icon, { width: size, height: size, "stroke-width": 2.3 });
@@ -170,8 +172,23 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
       action: () => handlers.onToggleCycle(),
     },
     {
+      id: "graphics-quality",
+      section: "GRAPHICS & AUDIO",
+      label: "Graphics Quality",
+      shortcut: "",
+      getBadge: () => {
+        const q = gameStore.getState().quality;
+        return q === "auto" ? `AUTO (${getQualityPreset("auto").tier.toUpperCase()})` : q.toUpperCase();
+      },
+      getDesc: () =>
+        "Adjust rendering resolution, shadows, and post-processing for your device (Auto detects your GPU).",
+      action: () => {
+        gameStore.getState().cycleQuality();
+        renderRows();
+      },
+    },
+    {
       id: "frontier-audio",
-      section: "AUDIO & CAMERA",
       label: "Red Canyon Music",
       shortcut: "M",
       getBadge: () => (isAudioMuted ? "MUTED" : "ACTIVE"),

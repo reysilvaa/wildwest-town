@@ -12,6 +12,8 @@ export function createFrameUpdater(engine: SceneContext, w: WorldContext, ui: UI
   let arrivalTimer = 18;
   let npcStepTimer = 0;
   let npcStepLeft = false;
+  let spatialAudioTimer = 0;
+  const npcEnv = { isRaining: false, isNight: false };
 
   return function updateFrame(dt: number): void {
     const { scene, camera, controls } = engine;
@@ -44,7 +46,8 @@ export function createFrameUpdater(engine: SceneContext, w: WorldContext, ui: UI
       w.audio.update(dt);
       CrowdWorld.getInstance().update(dt);
 
-      const npcEnv = { isRaining: wState.condition === "rain", isNight: wState.timeOfDay === "night" };
+      npcEnv.isRaining = wState.condition === "rain";
+      npcEnv.isNight = wState.timeOfDay === "night";
       npcStepTimer -= dt;
       const emitNpcSteps = npcStepTimer <= 0;
       if (emitNpcSteps) {
@@ -62,7 +65,11 @@ export function createFrameUpdater(engine: SceneContext, w: WorldContext, ui: UI
           }
         }
       }
-      updateSpatialAudio(camera.position, controls.target, w.world.getBuildings(), w.npcs, w.audio);
+      spatialAudioTimer -= dt;
+      if (spatialAudioTimer <= 0) {
+        spatialAudioTimer = 0.1;
+        updateSpatialAudio(camera.position, controls.target, w.world.getBuildings(), w.npcs, w.audio);
+      }
 
       arrivalTimer -= dt;
       if (arrivalTimer <= 0) {

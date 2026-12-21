@@ -1,6 +1,8 @@
 import { IS_MOBILE } from "@/core/engine/platform.js";
+import { STORAGE_KEYS } from "@/core/constants/game.js";
 
 type QualityTier = "low" | "medium" | "high";
+export type QualitySetting = "auto" | QualityTier;
 
 export interface QualityPreset {
   readonly tier: QualityTier;
@@ -44,15 +46,15 @@ const PRESETS: Record<QualityTier, Omit<QualityPreset, "tier" | "gpu">> = {
   },
   high: {
     antialias: true,
-    pixelRatioCap: 1.25,
+    pixelRatioCap: 1.0,
     shadowMapSize: 1024,
-    shadowUpdateInterval: 0.066,
-    castShadowProps: true,
-    maxNPCs: 18,
-    townLightPool: 6,
-    lanternLightPool: 6,
-    loadStaticTownLights: true,
-    shaftLodDist: 140,
+    shadowUpdateInterval: 0.16,
+    castShadowProps: false,
+    maxNPCs: 16,
+    townLightPool: 4,
+    lanternLightPool: 3,
+    loadStaticTownLights: false,
+    shaftLodDist: 120,
   },
 };
 
@@ -92,8 +94,19 @@ function detectQualityTier(gpu: string): QualityTier {
 const detectedGPU = detectGPU();
 const detectedTier = detectQualityTier(detectedGPU);
 
-export const QUALITY: QualityPreset = {
-  tier: detectedTier,
-  gpu: detectedGPU,
-  ...PRESETS[detectedTier],
-};
+function readSavedQuality(): QualitySetting {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.gameStore);
+    if (!raw) return "auto";
+    const q = (JSON.parse(raw) as { state?: { quality?: string } })?.state?.quality;
+    if (q === "low" || q === "medium" || q === "high" || q === "auto") return q;
+  } catch { /* ignore */ }
+  return "auto";
+}
+
+export function getQualityPreset(setting: QualitySetting): QualityPreset {
+  const tier: QualityTier = setting === "auto" ? detectedTier : setting;
+  return { tier, gpu: detectedGPU, ...PRESETS[tier] };
+}
+
+export const QUALITY: QualityPreset = getQualityPreset(readSavedQuality());
