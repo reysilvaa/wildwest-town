@@ -255,7 +255,7 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
       label: "Walkthrough Tour",
       shortcut: "G",
       getBadge: () => "REPLAY",
-      getDesc: () => "Replay the interactive 3D walkthrough tour of Deadwood Gulch features.",
+      getDesc: () => "Replay the interactive 3D walkthrough tour of Kertanegara Canyon features.",
       action: () => {
         toggleMenu(false);
         (window as unknown as { __startOnboarding?: () => void }).__startOnboarding?.();

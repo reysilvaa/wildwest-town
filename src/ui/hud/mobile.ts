@@ -16,7 +16,7 @@ export function initMobileExperience(): void {
         <polyline points="50 32 54 36 58 32" stroke="#2c1810"/>
       </svg>
       <div class="rot-title">Rotate Your Device</div>
-      <p class="rot-desc">Rotate your screen to <b>Landscape</b> for the best view of Kertanegara Gulch &amp; controls.</p>
+      <p class="rot-desc">Rotate your screen to <b>Landscape</b> for the best view of Kertanegara Canyon &amp; controls.</p>
       <button class="rot-btn" type="button">Continue in Portrait</button>
     </div>
   `;

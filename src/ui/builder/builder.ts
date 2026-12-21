@@ -150,7 +150,7 @@ export class BuildMode extends BaseUIOverlay {
     this.lotCountEl.className =
       "px-2 py-0.5 rounded-md bg-[#332216] border border-[#c89347]/40 text-[10px] font-bold tracking-wider text-[#e0a957]";
     this.lotCountEl.textContent = "SANDBOX";
-    this.lotHeader.innerHTML = `<span class="text-[#ef4444] flex items-center">${renderIcon(Home, 16)}</span><span class="text-xs font-extrabold tracking-[0.14em] uppercase">Deadwood Gulch</span>`;
+    this.lotHeader.innerHTML = `<span class="text-[#ef4444] flex items-center">${renderIcon(Home, 16)}</span><span class="text-xs font-extrabold tracking-[0.14em] uppercase">Kertanegara Canyon</span>`;
     this.lotHeader.appendChild(this.lotCountEl);
     document.body.appendChild(this.lotHeader);
 
@@ -358,9 +358,8 @@ export class BuildMode extends BaseUIOverlay {
       const btn = document.createElement("button");
       btn.type = "button";
       const isSelected = this.placingItem?.key === entry.key;
-      btn.className = `group flex flex-col items-center justify-between p-2 rounded-xl bg-gradient-to-b from-[#35251a] to-[#231811] hover:from-[#473223] hover:to-[#2e2016] border border-[#c89347]/35 hover:border-[#e0a957] text-[#f2e5cc] cursor-pointer transition-all shadow-sm ${
-        isSelected ? "ring-2 ring-[#f5d08a] !border-[#f5d08a] !from-[#593c23] !to-[#3b2616]" : ""
-      }`;
+      btn.className = `group flex flex-col items-center justify-between p-2 rounded-xl bg-gradient-to-b from-[#35251a] to-[#231811] hover:from-[#473223] hover:to-[#2e2016] border border-[#c89347]/35 hover:border-[#e0a957] text-[#f2e5cc] cursor-pointer transition-all shadow-sm ${isSelected ? "ring-2 ring-[#f5d08a] !border-[#f5d08a] !from-[#593c23] !to-[#3b2616]" : ""
+        }`;
       const label = entry.key.replace(/_/g, " ").toUpperCase();
       btn.innerHTML = `
         <div data-thumb class="w-[84px] h-[60px] rounded-lg bg-gradient-to-b from-[#1a120d]/90 to-[#261a12]/80 border border-[#c89347]/30 flex items-center justify-center text-[#e0a957]/80 overflow-hidden">
@@ -448,7 +447,7 @@ export class BuildMode extends BaseUIOverlay {
   private save(): void {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(this.placed.map((p) => p.data)));
-    } catch {}
+    } catch { }
     this.updateLotCount();
   }
 
@@ -460,7 +459,7 @@ export class BuildMode extends BaseUIOverlay {
           if (typeof p?.x === "number" && typeof p?.kind === "string") void this.spawn(p);
         }
       }
-    } catch {}
+    } catch { }
   }
 
   private async spawn(data: SavedBuilderItem): Promise<void> {

@@ -60,7 +60,7 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
   const root = document.createElement("div");
   root.className = "onb-root";
   root.setAttribute("role", "dialog");
-  root.setAttribute("aria-label", "Deadwood Gulch Walkthrough");
+  root.setAttribute("aria-label", "Kertanegara Canyon Walkthrough");
 
   const spotlight = document.createElement("div");
   spotlight.className = "onb-spotlight centered";
@@ -131,7 +131,7 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
     {
       kicker: "Welcome Partner",
       title: "Solowi Redemption",
-      desc: "A living 3D Wild West town in <b>Kertanegara Gulch</b> with dynamic sun &amp; moon cycles, rainstorms, lantern-bearing citizens, AI dialogue, and interactive buildings.",
+      desc: "A living 3D Wild West town in <b>Kertanegara Canyon</b> with dynamic sun &amp; moon cycles, rainstorms, lantern-bearing citizens, AI dialogue, and interactive buildings.",
       icon: Compass,
     },
     {
@@ -176,7 +176,7 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
         bubbleChat.show(
           demoNpc.model.root,
           demoNpc.name,
-          "Howdy, partner! Fine evening in Kertanegara Gulch.",
+          "Howdy, partner! Fine evening in Kertanegara Canyon.",
           8000,
           "tour-demo-bubble"
         );
