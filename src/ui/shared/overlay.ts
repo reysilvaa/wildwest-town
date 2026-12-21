@@ -1,3 +1,5 @@
+import { createButton, type ButtonVariant } from "@/ui/shared/components.js";
+
 /**
  * Base HUD/toolbar overlay encapsulating visibility toggling, button creation, and cleanup.
  */
@@ -11,16 +13,13 @@ export abstract class BaseUIOverlay {
     document.body.appendChild(this.container);
   }
 
-  protected makeButton(label: string, onClick: () => void, cls = ""): HTMLButtonElement {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.textContent = label;
-    b.className = `cursor-pointer px-2.5 py-1 rounded border border-amber-500/45 bg-stone-900/80 hover:bg-amber-600/50 text-amber-100 text-xs font-semibold ${cls}`;
-    b.addEventListener("click", (e) => {
-      e.stopPropagation();
-      onClick();
-    });
-    return b;
+  protected makeButton(
+    label: string,
+    onClick: () => void,
+    cls = "",
+    variant: ButtonVariant = "default"
+  ): HTMLButtonElement {
+    return createButton({ label, variant, size: "sm", className: cls, onClick });
   }
 
   public isActive = (): boolean => this.active;

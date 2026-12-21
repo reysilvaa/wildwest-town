@@ -1,4 +1,4 @@
-import { createElement, Lock, Settings, X, type IconNode } from "lucide";
+import { createElement, Lock, type IconNode } from "lucide";
 import type { TimeOfDay, WeatherCondition } from "@/world/weather/sun-moon.js";
 import { isTypingTarget } from "@/systems/control/keyboard.js";
 import { getCommands } from "@/core/engine/commands.js";
@@ -28,6 +28,7 @@ export interface SettingsMenu {
 
 interface MenuItemDef {
   id: string;
+  section?: string;
   label: string;
   shortcut: string;
   getBadge: () => string;
@@ -45,39 +46,56 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
   let selectedIdx = 0;
   let isStreetCam = false;
 
+  // Hidden trigger button kept for programmatic open (e.g. from RDR2 Pause Menu)
   const toggleBtn = document.createElement("button");
   toggleBtn.id = "western-menu-toggle";
-  toggleBtn.className = "western-menu-toggle";
-  toggleBtn.innerHTML = `${renderLucideIcon(Settings, 13, "text-brass shrink-0")} SETTINGS <span style="opacity:0.6;font-size:10px">[L]</span>`;
-  toggleBtn.title = "Toggle Settings Menu (Shortcut: L or Tab)";
+  toggleBtn.type = "button";
+  toggleBtn.className = "hidden";
   document.body.appendChild(toggleBtn);
 
   const menuContainer = document.createElement("div");
   menuContainer.id = "western-settings-menu";
-  menuContainer.className = "western-side-menu collapsed";
-  menuContainer.setAttribute("role", "menu");
-  menuContainer.setAttribute("aria-label", "Frontier Town Settings Menu");
+  menuContainer.className =
+    "fixed inset-0 z-[11000] hidden bg-[#070707]/96 text-[#f4f4f0] backdrop-blur-sm select-none";
+  menuContainer.setAttribute("role", "dialog");
+  menuContainer.setAttribute("aria-label", "Red Canyon Settings Menu");
 
-  const headerSpacer = document.createElement("div");
-  headerSpacer.className = "western-menu-header-spacer";
-  headerSpacer.title = "Frontier Settings (Shortcut: L to collapse)";
-  menuContainer.appendChild(headerSpacer);
+  const shell = document.createElement("div");
+  shell.className =
+    "h-full max-w-6xl mx-auto px-8 md:px-14 py-10 md:py-12 grid grid-cols-1 md:grid-cols-[290px_1fr] gap-8 md:gap-14 overflow-hidden";
+
+  // Left column: Title + Hairline + Live Description
+  const leftCol = document.createElement("div");
+  leftCol.className = "flex flex-col h-full";
+  leftCol.innerHTML = `
+    <div class="font-rdr text-3xl uppercase tracking-[0.12em] text-[#f4f4f0] pb-3 border-b border-white/25">SETTINGS</div>
+    <div id="western-menu-desc" class="mt-5 text-sm leading-relaxed text-[#c6c6c0]"></div>
+    <div class="mt-auto pt-4 border-t border-white/20 text-[10px] uppercase tracking-[0.18em] text-white/40">RED CANYON · OPTIONS</div>
+  `;
+
+  // Right column: Scrollable RDR2 rows + bottom-right keybind footer
+  const rightCol = document.createElement("div");
+  rightCol.className = "flex flex-col h-full min-h-0";
 
   const listContainer = document.createElement("div");
-  listContainer.className = "western-menu-list";
-  menuContainer.appendChild(listContainer);
+  listContainer.className = "flex-1 overflow-y-auto pr-2 flex flex-col gap-1";
 
-  const footer = document.createElement("div");
-  footer.className = "western-menu-footer";
-  footer.innerHTML = `
-    <div class="western-menu-divider"></div>
-    <div id="western-menu-desc" class="western-menu-desc"></div>
+  const footerBar = document.createElement("div");
+  footerBar.className =
+    "mt-4 pt-3 border-t border-white/20 flex items-center justify-end gap-5 text-[11px] uppercase font-bold tracking-[0.12em] text-[#f4f4f0]";
+  footerBar.innerHTML = `
+    <span class="text-white/60">NAVIGATE <kbd class="px-1.5 py-0.5 border border-white/35 rounded-[2px] text-[10px] text-white">↑↓</kbd></span>
+    <span class="text-white/60">CHANGE <kbd class="px-1.5 py-0.5 border border-white/35 rounded-[2px] text-[10px] text-white">ENTER</kbd></span>
+    <button type="button" data-close-settings class="cursor-pointer hover:text-[#ef4444] transition-colors">BACK <kbd class="px-1.5 py-0.5 border border-white/45 rounded-[2px] text-[10px]">ESC</kbd></button>
   `;
-  menuContainer.appendChild(footer);
 
+  rightCol.append(listContainer, footerBar);
+  shell.append(leftCol, rightCol);
+  menuContainer.appendChild(shell);
   document.body.appendChild(menuContainer);
 
-  const descEl = footer.querySelector("#western-menu-desc") as HTMLDivElement;
+  const descEl = leftCol.querySelector("#western-menu-desc") as HTMLDivElement;
+  const closeFooterBtn = footerBar.querySelector("[data-close-settings]") as HTMLButtonElement;
 
   function toggleCamera() {
     isStreetCam = !isStreetCam;
@@ -119,6 +137,7 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
   const menuItems: MenuItemDef[] = [
     {
       id: "time-of-day",
+      section: "WORLD & WEATHER",
       label: "Time of Day",
       shortcut: "N",
       isLocked: () => currentAutoCycle,
@@ -152,7 +171,8 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
     },
     {
       id: "frontier-audio",
-      label: "Frontier Music",
+      section: "AUDIO & CAMERA",
+      label: "Red Canyon Music",
       shortcut: "M",
       getBadge: () => (isAudioMuted ? "MUTED" : "ACTIVE"),
       getDesc: () => "Toggle authentic western acoustic guitar, banjo, and environmental audio. [Shortcut: M]",
@@ -197,6 +217,7 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
     },
     {
       id: "ride-horse",
+      section: "TOWN ACTIONS",
       label: "Ride Horse",
       shortcut: "",
       getBadge: () => (getCommands().isRidingHorse?.() ? "RIDING" : "MOUNT"),
@@ -234,7 +255,7 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
       label: "Walkthrough Tour",
       shortcut: "G",
       getBadge: () => "REPLAY",
-      getDesc: () => "Replay the interactive 3D walkthrough tour of Frontier Town features.",
+      getDesc: () => "Replay the interactive 3D walkthrough tour of Deadwood Gulch features.",
       action: () => {
         toggleMenu(false);
         (window as unknown as { __startOnboarding?: () => void }).__startOnboarding?.();
@@ -247,19 +268,36 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
   function renderRows(): void {
     listContainer.innerHTML = "";
     menuItems.forEach((item, idx) => {
+      if (item.section) {
+        const hdr = document.createElement("div");
+        hdr.className =
+          "font-rdr text-center text-sm uppercase tracking-[0.16em] text-[#e5e5df] pt-3 pb-1.5";
+        hdr.textContent = item.section;
+        listContainer.appendChild(hdr);
+      }
+
       const row = document.createElement("div");
       const isSelected = idx === selectedIdx;
       const isLocked = item.isLocked?.() ?? false;
-      row.className = `western-menu-row${isSelected ? " selected" : ""}${isLocked ? " locked" : ""}`;
+      row.dataset.rowIdx = String(idx);
+      row.className =
+        "rdr-settings-row flex items-center justify-between px-4 py-2.5 text-sm border transition-colors cursor-pointer " +
+        (isSelected
+          ? "bg-[#1a1414] border-[#c81e1e] text-white"
+          : "bg-[#141414]/95 border-white/5 text-[#d6d6d0] hover:border-white/20") +
+        (isLocked ? " opacity-50 cursor-not-allowed" : "");
       row.setAttribute("role", "menuitem");
       row.setAttribute("tabindex", "0");
       if (isLocked) row.setAttribute("aria-disabled", "true");
 
+      const badge = item.getBadge();
       row.innerHTML = `
-        <span class="flex items-center gap-2">
-          <span>${item.label}</span>
+        <span class="flex items-center gap-2 font-medium">${item.label}</span>
+        <span class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em]">
+          <span class="rdr-arrow ${isSelected ? "opacity-100" : "opacity-0"} text-white/80">&lsaquo;</span>
+          <span>${badge}</span>
+          <span class="rdr-arrow ${isSelected ? "opacity-100" : "opacity-0"} text-white/80">&rsaquo;</span>
         </span>
-        <span class="row-badge">${item.getBadge()}</span>
       `;
 
       row.addEventListener("mouseenter", () => {
@@ -280,13 +318,20 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
   }
 
   function updateSelectedRowVisuals(): void {
-    const rows = listContainer.querySelectorAll(".western-menu-row");
-    rows.forEach((r, i) => {
-      if (i === selectedIdx) {
-        r.classList.add("selected");
-      } else {
-        r.classList.remove("selected");
-      }
+    const rows = listContainer.querySelectorAll<HTMLDivElement>(".rdr-settings-row");
+    rows.forEach((r) => {
+      const i = Number(r.dataset.rowIdx);
+      const active = i === selectedIdx;
+      r.classList.toggle("border-[#c81e1e]", active);
+      r.classList.toggle("bg-[#1a1414]", active);
+      r.classList.toggle("text-white", active);
+      r.classList.toggle("border-white/5", !active);
+      r.classList.toggle("bg-[#141414]/95", !active);
+      r.classList.toggle("text-[#d6d6d0]", !active);
+      r.querySelectorAll(".rdr-arrow").forEach((a) => {
+        a.classList.toggle("opacity-100", active);
+        a.classList.toggle("opacity-0", !active);
+      });
     });
     updateDescription();
   }
@@ -300,16 +345,11 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
 
   function toggleMenu(open?: boolean): void {
     isMenuOpen = open !== undefined ? open : !isMenuOpen;
-    if (isMenuOpen) {
-      menuContainer.classList.remove("collapsed");
-      toggleBtn.innerHTML = `${renderLucideIcon(X, 13, "text-brass shrink-0")} CLOSE <span style="opacity:0.6;font-size:10px">[L]</span>`;
-    } else {
-      menuContainer.classList.add("collapsed");
-      toggleBtn.innerHTML = `${renderLucideIcon(Settings, 13, "text-brass shrink-0")} SETTINGS <span style="opacity:0.6;font-size:10px">[L]</span>`;
-    }
+    menuContainer.classList.toggle("hidden", !isMenuOpen);
+    if (isMenuOpen) renderRows();
   }
 
-  headerSpacer.addEventListener("click", () => toggleMenu(false));
+  closeFooterBtn.addEventListener("click", () => toggleMenu(false));
   toggleBtn.addEventListener("click", () => toggleMenu());
 
   window.addEventListener("keydown", (e) => {
@@ -322,6 +362,12 @@ export function initSettingsMenu(handlers: SettingsMenuHandlers): SettingsMenu {
     }
 
     if (!isMenuOpen) return;
+
+    if (e.key === "Escape") {
+      e.preventDefault();
+      toggleMenu(false);
+      return;
+    }
 
     if (e.key === "ArrowDown") {
       e.preventDefault();

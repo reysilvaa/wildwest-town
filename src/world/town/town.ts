@@ -20,6 +20,7 @@ interface TownInstance {
 
 export interface WorldOptions {
   layoutUrl?: string;
+  waitUntilReady?: (root: THREE.Group) => Promise<void>;
   onLoad?: (root: THREE.Group, bounds: THREE.Box3) => void;
 }
 
@@ -79,7 +80,7 @@ export function loadWorld(
   buildingBoxes: THREE.Box3[],
   options: WorldOptions = {}
 ): WorldContext {
-  const { layoutUrl = "/models/town_layout.json", onLoad } = options;
+  const { layoutUrl = "/models/town_layout.json", waitUntilReady, onLoad } = options;
   const townRoot = new THREE.Group();
   townRoot.name = "ModularTown";
   scene.add(townRoot);
@@ -266,12 +267,32 @@ export function loadWorld(
 
       renderer.shadowMap.needsUpdate = true;
 
-      if (loadingEl) {
-        loadingEl.style.opacity = "0";
-        setTimeout(() => loadingEl.remove(), 500);
-      }
+      if (statusEl) statusEl.textContent = "PREPARING CHARACTERS & SHADERS...";
+      if (waitUntilReady) await waitUntilReady(townRoot);
 
-      onLoad?.(townRoot, bbox);
+      if (loadingEl) {
+        loadingEl.classList.remove("backdrop-blur-md");
+        if (progressEl?.parentElement) progressEl.parentElement.style.opacity = "0";
+        if (statusEl) {
+          statusEl.textContent = "PRESS ANY KEY OR CLICK TO START";
+          statusEl.classList.add("animate-pulse");
+        }
+        loadingEl.style.pointerEvents = "auto";
+        loadingEl.style.cursor = "pointer";
+
+        const dismiss = () => {
+          window.removeEventListener("keydown", dismiss);
+          loadingEl.removeEventListener("pointerdown", dismiss);
+          loadingEl.style.pointerEvents = "none";
+          loadingEl.style.opacity = "0";
+          setTimeout(() => loadingEl.remove(), 700);
+          onLoad?.(townRoot, bbox);
+        };
+        window.addEventListener("keydown", dismiss, { once: true });
+        loadingEl.addEventListener("pointerdown", dismiss, { once: true });
+      } else {
+        onLoad?.(townRoot, bbox);
+      }
     })
     .catch((err) => {
       console.error("Failed to load modular town layout:", err);

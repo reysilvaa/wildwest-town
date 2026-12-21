@@ -1,6 +1,7 @@
 import { isTypingTarget } from "@/systems/control/keyboard.js";
 import { KEYBINDS } from "@/core/constants/keybinds.js";
 import { BaseUIOverlay } from "@/ui/shared/overlay.js";
+import { cn, UI_SURFACE } from "@/ui/shared/components.js";
 
 const FILTERS = [
   { id: "none", label: "Natural", css: "none" },
@@ -17,12 +18,12 @@ export class PhotoMode extends BaseUIOverlay {
     private readonly canvas: HTMLCanvasElement,
     private readonly renderNow: () => void
   ) {
-    super("fixed bottom-5 left-1/2 -translate-x-1/2 hidden items-center gap-2.5 px-3.5 py-2 rounded-lg bg-stone-950/85 border border-amber-500/50 text-amber-100 text-xs font-semibold tracking-wider z-[12000] backdrop-blur-sm");
+    super(cn(UI_SURFACE.bar, "fixed bottom-5 left-1/2 -translate-x-1/2 hidden items-center gap-2 px-3 py-2 z-[12000]"));
     this.filterBtn = this.makeButton("", () => this.cycleFilter());
     this.container.append(
       this.filterBtn,
-      this.makeButton("SNAP [SPACE]", () => this.snap(), "bg-amber-600/40"),
-      this.makeButton("EXIT [P]", () => this.toggle(false))
+      this.makeButton("SNAP [SPACE]", () => this.snap(), "", "primary"),
+      this.makeButton("EXIT [F6]", () => this.toggle(false), "", "ghost")
     );
     window.addEventListener("keydown", this.onKeyDown);
   }
@@ -68,7 +69,7 @@ export class PhotoMode extends BaseUIOverlay {
   private readonly onKeyDown = (e: KeyboardEvent): void => {
     if (isTypingTarget(e.target)) return;
     const k = e.key.toLowerCase();
-    if (k === KEYBINDS.pause) { e.preventDefault(); this.toggle(); }
+    if (k === KEYBINDS.photoMode) { e.preventDefault(); this.toggle(); }
     else if (this.active && k === KEYBINDS.cancel) this.toggle(false);
     else if (this.active && k === "f") this.cycleFilter();
     else if (this.active && e.code === "Space") { e.preventDefault(); this.snap(); }

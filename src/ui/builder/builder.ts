@@ -150,7 +150,7 @@ export class BuildMode extends BaseUIOverlay {
     this.lotCountEl.className =
       "px-2 py-0.5 rounded-md bg-[#332216] border border-[#c89347]/40 text-[10px] font-bold tracking-wider text-[#e0a957]";
     this.lotCountEl.textContent = "SANDBOX";
-    this.lotHeader.innerHTML = `<span class="text-[#e0a957] flex items-center">${renderIcon(Home, 16)}</span><span class="text-xs font-extrabold tracking-[0.14em] uppercase">Frontier Town 1885</span>`;
+    this.lotHeader.innerHTML = `<span class="text-[#ef4444] flex items-center">${renderIcon(Home, 16)}</span><span class="text-xs font-extrabold tracking-[0.14em] uppercase">Deadwood Gulch</span>`;
     this.lotHeader.appendChild(this.lotCountEl);
     document.body.appendChild(this.lotHeader);
 
@@ -288,7 +288,7 @@ export class BuildMode extends BaseUIOverlay {
     blueprint.className =
       "hidden sm:flex flex-col justify-between w-48 shrink-0 rounded-xl p-2.5 bg-gradient-to-br from-[#2d2017] to-[#1a120d] border border-[#c89347]/45 shadow-inner";
     const bpTop = document.createElement("div");
-    bpTop.innerHTML = `<div class="text-[9px] font-bold uppercase tracking-[0.18em] text-[#c89347]">Frontier Blueprint</div>`;
+    bpTop.innerHTML = `<div class="text-[9px] font-bold uppercase tracking-[0.18em] text-[#ef4444]">Town Blueprint</div>`;
     this.blueprintTitle = document.createElement("div");
     this.blueprintTitle.className = "text-sm font-extrabold text-[#f2e5cc] tracking-wide mt-0.5";
     this.blueprintTitle.textContent = "Buildings";

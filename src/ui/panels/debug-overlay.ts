@@ -5,6 +5,7 @@ import { HORSE_OBB_HALF_L, HORSE_OBB_HALF_W, type HorseCollider } from "@/entiti
 import { RDR_LOCOMOTION_CONFIG } from "@/core/constants/game.js";
 import { CollisionWorld } from "@/core/physics/collision.js";
 import type { InteractiveBuilding } from "@/world/town/town.js";
+import { createPanel } from "@/ui/shared/components.js";
 
 export interface DevDebugOptions {
   scene: THREE.Scene;
@@ -101,22 +102,11 @@ export function initDevDebugMenu(opts: DevDebugOptions): DevDebugController {
     }
   };
 
-  // Floating HUD button + compact drawer (dev-only)
-  const wrap = document.createElement("div");
-  wrap.style.cssText = "position:fixed;top:12px;left:calc(50% + 72px);z-index:1200;font:600 12px/1.3 system-ui,sans-serif;color:#fff8ec";
-
-  const toggleBtn = document.createElement("button");
-  toggleBtn.type = "button";
-  toggleBtn.textContent = "🛠 Debug (F3)";
-  toggleBtn.style.cssText =
-    "padding:6px 12px;border-radius:999px;border:1px solid rgba(255,248,236,0.35);background:rgba(28,18,12,0.78);" +
-    "color:#fff8ec;font:600 12px/1 system-ui,sans-serif;cursor:pointer;backdrop-filter:blur(6px)";
-
-  const panel = document.createElement("div");
-  panel.style.cssText =
-    "display:none;margin-top:8px;padding:10px 12px;min-width:210px;border-radius:10px;" +
-    "border:1px solid rgba(255,248,236,0.28);background:rgba(22,15,11,0.9);backdrop-filter:blur(8px);" +
-    "box-shadow:0 8px 24px rgba(0,0,0,0.4)";
+  // Dev-only debug drawer (toggled via F3 — zero HUD clutter when closed)
+  const panel = createPanel({
+    variant: "card",
+    className: "hidden fixed top-4 left-4 z-[10600] p-3 min-w-[220px] text-xs",
+  });
 
   const items: Array<{ key: keyof Omit<typeof state, "open">; label: string; color: string }> = [
     { key: "walls", label: "Invisible Walls (All)", color: "#ff3b30" },
@@ -129,8 +119,7 @@ export function initDevDebugMenu(opts: DevDebugOptions): DevDebugController {
   ];
 
   const syncUI = () => {
-    panel.style.display = state.open ? "block" : "none";
-    toggleBtn.style.background = state.open ? "rgba(139,37,0,0.92)" : "rgba(28,18,12,0.78)";
+    panel.classList.toggle("hidden", !state.open);
     wallsGroup.visible = state.walls;
     porchGroup.visible = state.porches;
     bldgGroup.visible = state.buildings;
@@ -163,9 +152,7 @@ export function initDevDebugMenu(opts: DevDebugOptions): DevDebugController {
     syncUI();
   };
 
-  toggleBtn.addEventListener("click", togglePanel);
-  wrap.append(toggleBtn, panel);
-  document.body.appendChild(wrap);
+  document.body.appendChild(panel);
 
   window.addEventListener("keydown", (e) => {
     if (e.key.toLowerCase() === KEYBINDS.debugOverlay) {

@@ -174,6 +174,9 @@ export function setupUI(engine: SceneContext, w: WorldContext) {
     import("stats-gl").then(({ default: Stats }) => {
       const s = new Stats({ trackGPU: true, trackHz: true });
       s.init(renderer);
+      s.dom.style.top = "auto";
+      s.dom.style.bottom = "8px";
+      s.dom.style.left = "8px";
       document.body.appendChild(s.dom);
       stats = s;
     });

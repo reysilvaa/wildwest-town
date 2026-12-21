@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Chinese Rocks";
+  src: url("/fonts/chinese-rocks.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
   --color-parchment-light: #fdf8ea;
   --color-parchment: #f3e3be;
@@ -12,10 +20,12 @@
   --color-brass: #cba043;
   --color-brass-dark: #7e5d17;
 
-  --font-western: 'Rye', serif;
-  --font-cinzel: 'Cinzel', serif;
-  --font-parchment: 'Playfair Display', Georgia, serif;
-  --font-typewriter: 'Special Elite', monospace;
+  --font-sans: "Chinese Rocks", "Cinzel", serif;
+  --font-rdr: "Chinese Rocks", "Cinzel", serif;
+  --font-western: "Chinese Rocks", serif;
+  --font-cinzel: "Chinese Rocks", serif;
+  --font-parchment: "Chinese Rocks", Georgia, serif;
+  --font-typewriter: "Chinese Rocks", monospace;
 }
 
 @layer base {
@@ -25,7 +35,8 @@
     height: 100%;
     overflow: hidden;
     background: #140d07;
-    font-family: system-ui, -apple-system, sans-serif;
+    font-family: "Chinese Rocks", "Cinzel", serif;
+    letter-spacing: 0.04em;
     overscroll-behavior: none;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;

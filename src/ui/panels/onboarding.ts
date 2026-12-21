@@ -60,7 +60,7 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
   const root = document.createElement("div");
   root.className = "onb-root";
   root.setAttribute("role", "dialog");
-  root.setAttribute("aria-label", "Frontier Town Walkthrough");
+  root.setAttribute("aria-label", "Deadwood Gulch Walkthrough");
 
   const spotlight = document.createElement("div");
   spotlight.className = "onb-spotlight centered";
@@ -69,13 +69,7 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
   root.append(spotlight, card);
   document.body.appendChild(root);
 
-  const replayBtn = document.createElement("button");
-  replayBtn.className = "onb-replay-btn";
-  replayBtn.type = "button";
-  replayBtn.title = "Open Feature Walkthrough";
-  replayBtn.innerHTML = `${renderIcon(Compass, 14)}<span>GUIDE</span>`;
-  replayBtn.addEventListener("click", () => start(true));
-  document.body.appendChild(replayBtn);
+  // Walkthrough replay is accessible via Settings [L] -> Walkthrough Tour (zero HUD clutter)
 
   let active = false;
   let stepIdx = 0;
@@ -136,22 +130,22 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
   const steps: TourStep[] = [
     {
       kicker: "Welcome Partner",
-      title: "Frontier Town 1885",
-      desc: "Kota Wild West 3D hidup dengan siklus <b>matahari & bulan</b>, badai hujan + lumpur, warga otonom ber-lentera, AI dialog, dan bangunan interaktif.",
+      title: "Solowi Redemption",
+      desc: "A living 3D Wild West town in <b>Kertanegara Gulch</b> with dynamic sun &amp; moon cycles, rainstorms, lantern-bearing citizens, AI dialogue, and interactive buildings.",
       icon: Compass,
     },
     {
       kicker: "Step 1 · Navigation",
-      title: "Kamera & Street View",
+      title: "Camera & Street View",
       desc: IS_MOBILE
-        ? "Geser <b>sisi kiri</b> untuk putar kamera, <b>sisi kanan</b> untuk geser peta, <b>cubit</b> untuk zoom. Buka Settings untuk ganti <b>Orbit / Street</b>."
-        : "<b>WASD</b> berjalan, <b>Drag kiri</b> putar, <b>Drag kanan</b> geser peta, <b>Scroll</b> zoom, dan tekan <b>[V]</b> untuk ganti <b>Orbit / Street View</b>.",
+        ? "Drag the <b>left side</b> to orbit, <b>right side</b> to pan, and <b>pinch</b> to zoom. Open Settings to switch <b>Orbit / Street View</b>."
+        : "<b>WASD</b> to move, <b>Left-drag</b> to orbit, <b>Right-drag</b> to pan, <b>Scroll</b> to zoom, and press <b>[V]</b> to toggle <b>Orbit / Street View</b>.",
       icon: Move,
     },
     {
       kicker: "Step 2 · 3D Citizens",
-      title: "Warga Otonom & Lentera",
-      desc: "Warga berjalan antar gedung, beristirahat di dalam, dan sebagian membawa <b>lentera minyak</b> yang menyala otomatis saat senja & malam.",
+      title: "Autonomous Townsfolk",
+      desc: "Citizens patrol between buildings, rest indoors, ride horses, and carry <b>oil lanterns</b> that light up automatically at dusk and night.",
       icon: UserSearch,
       onEnter: () => {
         demoNpc = npcs.find((n) => n.model?.root.visible && n.getState() !== "INDOORS") ?? npcs[0];
@@ -169,7 +163,7 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
     {
       kicker: "Step 3 · Dialogue",
       title: "AI Bubble Chat",
-      desc: "Warga saling mengobrol spontan dengan gelembung kertas minyak. Tekan <b>[T]</b> di Settings atau tombol <b>Greet</b> untuk memicu percakapan langsung.",
+      desc: "Townsfolk chat spontaneously as they cross paths. Press <b>[T]</b> in Settings or click <b>Greet</b> to trigger a live conversation.",
       icon: MessageSquareQuote,
       targetSelector: ".western-bubble",
       onEnter: () => {
@@ -182,7 +176,7 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
         bubbleChat.show(
           demoNpc.model.root,
           demoNpc.name,
-          "Howdy, partner! Fine evening in Frontier Town.",
+          "Howdy, partner! Fine evening in Kertanegara Gulch.",
           8000,
           "tour-demo-bubble"
         );
@@ -191,8 +185,8 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
     },
     {
       kicker: "Step 4 · 3D Buildings",
-      title: "Bangunan & Penghuni",
-      desc: "Setiap gedung (Saloon, Bank, Sheriff, Church, Hotel) punya <b>panel penghuni di atap</b>, pintu animasi, serta cahaya jendela hangat saat malam.",
+      title: "Buildings & Occupants",
+      desc: "Every building (Saloon, Bank, Sheriff, Church, Hotel) has an <b>occupant roster</b>, animated doors, and warm glowing windows at night.",
       icon: Building2,
       onEnter: () => {
         const list = getBuildings();
@@ -216,28 +210,27 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
     },
     {
       kicker: "Step 5 · 3D Inspector",
-      title: "Detail & Preview 3D",
-      desc: "Klik/tap <b>NPC</b> atau <b>Bangunan</b> untuk membuka laci <b>Inspector</b>: putar model 3D, <b>Focus Cam</b>, <b>Greet</b>, <b>Open Door</b>, atau klik chip penghuni.",
+      title: "Inspector & Wardrobe",
+      desc: "Click any <b>NPC</b> or <b>Building</b> to inspect it in 3D, customize outfits in fullscreen <b>Wardrobe</b>, take <b>Control</b>, or <b>Greet</b>.",
       icon: Eye,
       onEnter: restoreDefaultCam,
     },
     {
       kicker: "Step 6 · Dynamic Weather",
-      title: "Hujan, Lumpur & Petir",
-      desc: "Cuaca berubah acak secara berkala (atau manual via <b>[R]</b>): hujan gurun, genangan <b>lumpur jalanan</b>, awan gelap, kilat & suara guntur.",
+      title: "Rain, Mud & Thunder",
+      desc: "Weather shifts naturally over time (or manually via <b>[R]</b>): desert rainstorms, muddy roads, dust storms, lightning, and thunder.",
       icon: CloudRain,
     },
     {
-      kicker: "Step 7 · Settings [L]",
-      title: "Panel Kontrol Utama",
-      desc: "Klik <b>Settings [L]</b> (atau tekan <b>Tab</b>) untuk membuka seluruh pengaturan dunia, musik, kamera, dan panduan kontrol.",
+      kicker: "Step 7 · Menu & Settings",
+      title: "Controls & Options",
+      desc: "Press <b>[ESC]</b> for the Pause Menu, <b>[L]</b> for fullscreen Settings, and <b>[F6]</b> for Photo Mode.",
       icon: SlidersHorizontal,
-      targetSelector: "#western-menu-toggle",
     },
     {
       kicker: "Step 8 · Cycle & Audio",
-      title: "Waktu, Musik & Replay",
-      desc: "<b>Day Cycle [C]</b> memutar matahari & bulan 6 menit (mengunci Time of Day). Matikan untuk atur <b>[N]</b> manual. Tekan <b>[M]</b> untuk musik Western.",
+      title: "Time, Music & Replay",
+      desc: "<b>Day Cycle [C]</b> runs a 6-minute sun &amp; moon loop. Disable it to set time manually with <b>[N]</b>. Press <b>[M]</b> to toggle Western music.",
       icon: SunMoon,
       targetSelector: "#western-settings-menu",
       onEnter: () => toggleSettingsMenu(true),
@@ -302,8 +295,8 @@ export function initOnboarding({ camera, controls, npcs, getBuildings, bubbleCha
     const quickModes =
       stepIdx === 0 && onOpenTownBuilder
         ? `<div class="onb-actions" style="margin: 10px 0 6px; width: 100%; display: flex; gap: 8px;">
-            <button class="onb-btn primary" data-act="town-builder" style="flex: 1;">${renderIcon(Building2, 14)}Tata Layout Kota</button>
-            <button class="onb-btn" data-act="skip" style="flex: 1;">Jelajahi Kota</button>
+            <button class="onb-btn primary" data-act="town-builder" style="flex: 1;">${renderIcon(Building2, 14)}TOWN BUILDER</button>
+            <button class="onb-btn" data-act="skip" style="flex: 1;">EXPLORE TOWN</button>
           </div>`
         : "";
 

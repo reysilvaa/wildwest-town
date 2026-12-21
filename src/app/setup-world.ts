@@ -29,10 +29,26 @@ export function setupWorld(
   const buildingBoxes: THREE.Box3[] = [];
   const ground = initDesertGround(scene);
 
+  let npcsRef: ReturnType<typeof spawnTownNPCs> = [];
+
   const world = loadWorld(scene, controls, camera, renderer, buildingBoxes, {
-    onLoad: (townRoot) => {
+    waitUntilReady: async (townRoot) => {
       bootstrapTownPhysics(townRoot);
-      setTimeout(() => void renderer.compileAsync(scene, camera), 60);
+      const waitNpcs = new Promise<void>((resolve) => {
+        const deadline = performance.now() + 6000;
+        const check = () => {
+          const ready = npcsRef.length > 0 && npcsRef.every((n) => Boolean(n.model?.root));
+          if (ready || performance.now() >= deadline) resolve();
+          else setTimeout(check, 80);
+        };
+        check();
+      });
+      await Promise.all([
+        waitNpcs,
+        renderer.compileAsync(scene, camera).catch(() => {}),
+      ]);
+    },
+    onLoad: () => {
       setTimeout(() => hooks.onTownReady(), 350);
     },
   });
@@ -69,6 +85,7 @@ export function setupWorld(
   audio.setTimeOfDay(weather.getState().timeOfDay);
 
   const npcs = spawnTownNPCs(scene, buildingBoxes, camera, world.getBuildings);
+  npcsRef = npcs;
 
   worldEvents.on("vehicle:arrived", ({ vehicle, pos }) => {
     if (vehicle === "train") audio.playTrainWhistle();

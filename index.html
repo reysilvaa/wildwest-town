@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Wild West Town - Three.js</title>
+    <title>Solowi Redemption</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- Google Fonts: Authentic 19th Century Western Woodtype & Engraved Serif -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -15,28 +15,35 @@
     <link rel="stylesheet" href="/src/index.css" />
   </head>
   <body class="relative w-full h-full select-none">
-    <!-- Western Loading Screen (Synchronized with Settings Menu Theme) -->
+    <!-- RDR Cinematic Letterbox Loading Screen (live 3D town peeks through the center slit) -->
     <div
       id="loading"
-      class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 text-center pointer-events-none transition-opacity duration-500 z-50 flex flex-col items-center"
+      class="fixed inset-0 z-[12000] flex flex-col justify-between pointer-events-none transition-opacity duration-700 backdrop-grayscale backdrop-blur-md"
     >
-      <div class="px-8 py-6 rounded-lg bg-[#141312] border-2 border-[#8e1518] shadow-[0_20px_50px_rgba(0,0,0,0.95),0_0_20px_rgba(142,21,24,0.4),inset_0_0_30px_rgba(0,0,0,0.85)] relative min-w-85 text-center">
-        <span class="absolute top-2 left-2 text-[10px] text-brass opacity-80">❖</span>
-        <span class="absolute top-2 right-2 text-[10px] text-brass opacity-80">❖</span>
-        <span class="absolute bottom-2 left-2 text-[10px] text-brass opacity-80">❖</span>
-        <span class="absolute bottom-2 right-2 text-[10px] text-brass opacity-80">❖</span>
+      <!-- Top Black Bar + Iconic Crimson RDR Title -->
+      <div
+        class="w-full h-[38vh] bg-[#040404] flex flex-col items-center justify-center px-6 pb-4"
+        style="clip-path: polygon(0 0, 100% 0, 100% 94%, 88% 97%, 72% 93%, 55% 98%, 38% 94%, 20% 97%, 0 93%)"
+      >
+        <div class="font-rdr text-[#b80c09] text-center uppercase leading-[0.88] tracking-[0.04em] drop-shadow-[0_4px_18px_rgba(184,12,9,0.35)]">
+          <div class="text-[clamp(2.8rem,7.5vw,5.8rem)]">SOLOWI</div>
+          <div class="text-[clamp(3rem,8.2vw,6.4rem)]">REDEMPTION</div>
+        </div>
+      </div>
 
-        <div class="text-[10px] font-cinzel uppercase tracking-[0.3em] text-brass font-bold mb-1.5 opacity-90">
-          ★ Frontier Settlement ★
+      <!-- Center Open Widescreen Slit -->
+      <div class="flex-1"></div>
+
+      <!-- Bottom Black Bar + Slim Crimson Progress & Status -->
+      <div
+        class="w-full h-[24vh] bg-[#040404] flex flex-col items-center justify-center gap-3 px-6 pt-4"
+        style="clip-path: polygon(0 8%, 18% 3%, 36% 7%, 58% 2%, 78% 7%, 92% 3%, 100% 6%, 100% 100%, 0 100%)"
+      >
+        <div id="status-text" class="font-rdr text-lg md:text-xl uppercase tracking-[0.16em] text-[#f4f4f0]">
+          LOADING SOLOWI...
         </div>
-        <div id="status-text" class="text-2xl font-cinzel font-black text-[#ede8df] tracking-[0.12em] drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]">
-          WILD WEST TOWN
-        </div>
-        <div class="w-full h-3 bg-[#0a0a0c] rounded-full mt-4 p-0.5 border border-white/10 overflow-hidden shadow-inner">
-          <div id="progress" class="w-0 h-full bg-linear-to-r from-[#8e1518] via-brass to-brass-light rounded-full transition-all duration-200 shadow-[0_0_10px_rgba(203,160,67,0.7)]"></div>
-        </div>
-        <div class="text-[12px] font-typewriter text-[#a8a39a] tracking-wider mt-3">
-          Saddle Up &amp; Stay Awhile, Partner.
+        <div class="w-64 max-w-[75vw] h-1 bg-white/15 overflow-hidden">
+          <div id="progress" class="w-0 h-full bg-[#c81e1e] transition-all duration-200"></div>
         </div>
       </div>
     </div>

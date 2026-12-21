@@ -1,45 +1,47 @@
 import { gameStore } from "@/core/state/store.js";
+import { createToast } from "@/ui/shared/components.js";
 
 /**
- * Compact Wild West Bounty & Reputation HUD pill + transient toast notification.
+ * Clean RDR2-inspired top-right Wanted / Location banner + mid-left transient notification.
  */
 export function initBountyHUD(): void {
-  const pill = document.createElement("div");
-  pill.className =
-    "fixed top-3 right-3 z-[10500] flex items-center gap-2 px-3 py-1 rounded-full bg-[#1c1410]/85 border border-[#c89347]/55 text-[#f2e5cc] text-[11px] font-bold tracking-wide shadow-lg backdrop-blur-sm pointer-events-none select-none";
-  pill.innerHTML = `<span class="text-[#e0a957]" data-rank>DRIFTER</span><span class="opacity-40">·</span><span data-bounty>$0</span>`;
-  document.body.appendChild(pill);
+  const banner = document.createElement("div");
+  banner.className =
+    "fixed top-4 right-0 z-[10300] pl-16 pr-6 py-2 text-right pointer-events-none select-none " +
+    "bg-gradient-to-l from-black/75 via-black/35 to-transparent";
+  banner.innerHTML = `
+    <div data-wanted class="font-rdr text-sm uppercase tracking-[0.14em] text-[#ef4444] drop-shadow">DRIFTER</div>
+    <div class="my-1 h-[1px] w-44 ml-auto bg-gradient-to-l from-white/55 via-white/25 to-transparent"></div>
+    <div data-sub class="font-rdr text-xs uppercase tracking-[0.14em] text-white/75 drop-shadow">SOLOWI VALLEY · DAY</div>
+    <div class="font-rdr text-3xl uppercase tracking-[0.08em] text-[#f4f4f0] leading-none drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]">KERTANEGARA GULCH</div>
+  `;
+  document.body.appendChild(banner);
 
-  const toast = document.createElement("div");
-  toast.className =
-    "fixed top-12 right-3 z-[10500] px-3 py-1 rounded-lg bg-[#2a1d15]/95 border border-[#e0a957]/70 text-[#f5d08a] text-[11px] font-bold tracking-wide shadow-xl opacity-0 transition-opacity duration-300 pointer-events-none select-none";
-  document.body.appendChild(toast);
+  const toast = createToast(
+    "fixed top-1/3 left-5 z-[10300] border-l-2 border-l-[#c81e1e] border-y-0 border-r-0 bg-gradient-to-r from-black/80 via-black/50 to-transparent px-4 py-2 text-left"
+  );
 
-  const rankEl = pill.querySelector<HTMLSpanElement>("[data-rank]");
-  const bountyEl = pill.querySelector<HTMLSpanElement>("[data-bounty]");
-  let hideTimer = 0;
+  const wantedEl = banner.querySelector<HTMLDivElement>("[data-wanted]");
+  const subEl = banner.querySelector<HTMLDivElement>("[data-sub]");
 
-  const syncPill = (rank: string, bounty: number) => {
-    if (rankEl) rankEl.textContent = rank.toUpperCase();
-    if (bountyEl) bountyEl.textContent = `$${bounty}`;
+  const syncBanner = () => {
+    const { rank, bounty, timeOfDay, condition } = gameStore.getState();
+    if (wantedEl) {
+      wantedEl.textContent = bounty > 0 ? `WANTED · $${bounty} · ${rank}` : rank;
+    }
+    if (subEl) {
+      const cond = condition === "clear" ? "" : ` · ${condition.toUpperCase()}`;
+      subEl.textContent = `SOLOWI VALLEY · ${timeOfDay.toUpperCase()}${cond}`;
+    }
   };
 
-  const init = gameStore.getState();
-  syncPill(init.rank, init.bounty);
-
+  syncBanner();
+  gameStore.subscribe((s) => `${s.timeOfDay}|${s.condition}|${s.bounty}|${s.rank}`, syncBanner);
   gameStore.subscribe(
     (s) => s.bountyToastSeq,
     () => {
-      const { rank, bounty, bountyToast } = gameStore.getState();
-      syncPill(rank, bounty);
-      if (bountyToast) {
-        toast.textContent = bountyToast;
-        toast.style.opacity = "1";
-        window.clearTimeout(hideTimer);
-        hideTimer = window.setTimeout(() => {
-          toast.style.opacity = "0";
-        }, 2600);
-      }
+      const { bountyToast } = gameStore.getState();
+      if (bountyToast) toast.show(bountyToast, 3200);
     }
   );
 }

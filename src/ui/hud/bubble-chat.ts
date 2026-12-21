@@ -114,7 +114,6 @@ export class BubbleChatManager {
 
     if (bgImage && !isProcedural) {
       bubbleEl.className = "western-bubble western-bubble-frame-mode";
-      bubbleEl.style.backgroundImage = `url('${bgImage}')`;
       bubbleEl.innerHTML = `
         <div class="western-bubble-speaker">${speaker}</div>
         <div class="western-bubble-text">${text}</div>

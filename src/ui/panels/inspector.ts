@@ -178,6 +178,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
         radioHtml +
         `<div class="insp-acts"><button class="insp-btn" data-act="focus">Focus Cam</button><button class="insp-btn alt" data-act="door">Open Door</button></div>`;
     }
+    drawer.classList.toggle("cas-fullscreen", wardrobeOpen && selected?.kind === "npc");
     drawer.classList.add("open");
   }
 
@@ -200,7 +201,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
     const inp = e.target;
     if (!(inp instanceof HTMLInputElement) || !inp.dataset.slide || selected?.kind !== "npc") return;
     const root = selected.npc.model?.root;
-    if (root) handleWardrobeSlider(inp, root, () => preview.setTarget(selected));
+    if (root) handleWardrobeSlider(inp, root, () => preview.setTarget(selected, true));
   });
 
   body.addEventListener("submit", async (e) => {
@@ -255,7 +256,7 @@ export function initInspector({ scene, camera, controls, domElement, npcs, getEx
       renderDrawer(true);
       void job.finally(() => {
         wardrobeBusy = false;
-        preview.setTarget(selected);
+        preview.setTarget(selected, true);
         renderDrawer(true);
       });
     }
