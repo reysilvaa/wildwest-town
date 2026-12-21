@@ -3,9 +3,9 @@
  */
 
 export const RIDER_NAMES: readonly string[] = [
-  "Marshal Vance",
-  "Ranger Cole",
-  "Scout Boone",
-  "Sheriff Garrett",
-  "Deputy Harlan",
+  "Raden Arya Prayoga",
+  "Kanjeng Adipati Wiratama",
+  "Raden Tumenggung Baskoro",
+  "Gus Mahendra",
+  "Raden Panji Wijaya",
 ];
